@@ -1,0 +1,63 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Put,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { PatientsService } from './patients.service';
+import { CreatePatientDto } from './dto/create-patient.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+
+@ApiTags('Patients')
+@Controller('patients')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
+export class PatientsController {
+  constructor(private readonly patientsService: PatientsService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Register new patient' })
+  create(@Body() createPatientDto: CreatePatientDto) {
+    return this.patientsService.create(createPatientDto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all patients with pagination' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.patientsService.findAll(
+      page ? parseInt(page) : 1,
+      limit ? parseInt(limit) : 10,
+      search,
+    );
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get patient by ID with full history' })
+  findOne(@Param('id') id: string) {
+    return this.patientsService.findOne(id);
+  }
+
+  @Get('uhid/:uhid')
+  @ApiOperation({ summary: 'Get patient by UHID' })
+  findByUHID(@Param('uhid') uhid: string) {
+    return this.patientsService.findByUHID(uhid);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update patient information' })
+  update(@Param('id') id: string, @Body() updateData: Partial<CreatePatientDto>) {
+    return this.patientsService.update(id, updateData);
+  }
+}
