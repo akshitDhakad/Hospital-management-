@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 
 import { SocketProvider } from 'src/contexts/socket-context';
+import { SettingsProvider } from 'src/contexts/settings-context';
 import { useAuth, AuthProvider } from 'src/contexts/auth-context';
 import { NotificationProvider } from 'src/contexts/notification-context';
 
@@ -24,9 +25,11 @@ function InnerProviders({ children }: AppProvidersProps) {
 
 export function AppProviders({ children }: AppProvidersProps) {
   return (
-    <AuthProvider>
-      <InnerProviders>{children}</InnerProviders>
-    </AuthProvider>
+    <SettingsProvider>
+      <AuthProvider>
+        <InnerProviders>{children}</InnerProviders>
+      </AuthProvider>
+    </SettingsProvider>
   );
 }
 

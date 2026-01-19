@@ -146,4 +146,55 @@ export class PatientsService {
       },
     });
   }
+
+  async generateXMLReport(patientId: string): Promise<string> {
+    const patient = await this.findOne(patientId);
+
+    // Generate XML report
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<PatientReport>
+  <Patient>
+    <UHID>${patient.uhid}</UHID>
+    <FirstName>${patient.firstName}</FirstName>
+    <LastName>${patient.lastName}</LastName>
+    <DateOfBirth>${new Date(patient.dateOfBirth).toISOString()}</DateOfBirth>
+    <Gender>${patient.gender}</Gender>
+    <Mobile>${patient.mobile}</Mobile>
+    <Email>${patient.email || ''}</Email>
+    <Address>${patient.address || ''}</Address>
+  </Patient>
+  <OPDRecords>
+    ${patient.opdRecords?.map((record) => `
+    <OPDRecord>
+      <Date>${new Date(record.consultationDate).toISOString()}</Date>
+      <ChiefComplaint>${record.chiefComplaint || ''}</ChiefComplaint>
+      <Diagnosis>${record.diagnosis || ''}</Diagnosis>
+      <Doctor>${record.doctor ? `${record.doctor.firstName} ${record.doctor.lastName}` : ''}</Doctor>
+    </OPDRecord>
+    `).join('') || ''}
+  </OPDRecords>
+  <IPDAdmissions>
+    ${patient.ipdAdmissions?.map((admission) => `
+    <IPDAdmission>
+      <AdmissionNumber>${admission.admissionNumber}</AdmissionNumber>
+      <AdmissionDate>${new Date(admission.admissionDate).toISOString()}</AdmissionDate>
+      <Status>${admission.status}</Status>
+      <DischargeDate>${admission.discharge?.dischargeDate ? new Date(admission.discharge.dischargeDate).toISOString() : ''}</DischargeDate>
+    </IPDAdmission>
+    `).join('') || ''}
+  </IPDAdmissions>
+  <LabTests>
+    ${patient.labTestRequests?.map((request) => `
+    <LabTest>
+      <TestName>${request.test?.testName || ''}</TestName>
+      <RequestDate>${new Date(request.requestDate).toISOString()}</RequestDate>
+      <Status>${request.status}</Status>
+    </LabTest>
+    `).join('') || ''}
+  </LabTests>
+  <GeneratedAt>${new Date().toISOString()}</GeneratedAt>
+</PatientReport>`;
+
+    return xml;
+  }
 }

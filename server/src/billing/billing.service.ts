@@ -176,4 +176,105 @@ export class BillingService {
 
     return payment;
   }
+
+  async getPatientBills(patientId: string) {
+    // Get all OPD bills for patient
+    const opdBills = await this.prisma.oPDBill.findMany({
+      where: {
+        opdRecord: {
+          patientId,
+        },
+      },
+      include: {
+        items: true,
+        opdRecord: {
+          include: {
+            patient: true,
+          },
+        },
+      },
+      orderBy: { billDate: 'desc' },
+    });
+
+    // Get all IPD bills for patient
+    const ipdBills = await this.prisma.iPDBill.findMany({
+      where: {
+        ipdAdmission: {
+          patientId,
+        },
+      },
+      include: {
+        items: true,
+        ipdAdmission: {
+          include: {
+            patient: true,
+          },
+        },
+      },
+      orderBy: { billDate: 'desc' },
+    });
+
+    // Combine and format
+    const allBills = [
+      ...opdBills.map((bill) => ({
+        id: bill.id,
+        billNumber: bill.billNumber,
+        billDate: bill.billDate,
+        type: 'OPD' as const,
+        finalAmount: bill.finalAmount,
+        paidAmount: bill.paidAmount,
+        status: bill.status,
+        patient: bill.opdRecord.patient,
+      })),
+      ...ipdBills.map((bill) => ({
+        id: bill.id,
+        billNumber: bill.billNumber,
+        billDate: bill.billDate,
+        type: 'IPD' as const,
+        finalAmount: bill.finalAmount,
+        paidAmount: bill.paidAmount,
+        status: bill.status,
+        patient: bill.ipdAdmission.patient,
+      })),
+    ].sort((a, b) => new Date(b.billDate).getTime() - new Date(a.billDate).getTime());
+
+    return allBills;
+  }
+
+  async getBillById(billId: string, type: 'OPD' | 'IPD') {
+    if (type === 'OPD') {
+      const bill = await this.prisma.oPDBill.findUnique({
+        where: { id: billId },
+        include: {
+          items: true,
+          opdRecord: {
+            include: {
+              patient: true,
+              doctor: true,
+            },
+          },
+        },
+      });
+      if (!bill) {
+        throw new NotFoundException('OPD Bill not found');
+      }
+      return { ...bill, type: 'OPD' };
+    } else {
+      const bill = await this.prisma.iPDBill.findUnique({
+        where: { id: billId },
+        include: {
+          items: true,
+          ipdAdmission: {
+            include: {
+              patient: true,
+            },
+          },
+        },
+      });
+      if (!bill) {
+        throw new NotFoundException('IPD Bill not found');
+      }
+      return { ...bill, type: 'IPD' };
+    }
+  }
 }

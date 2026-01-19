@@ -7,7 +7,9 @@ import {
   Query,
   UseGuards,
   Put,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { PatientsService } from './patients.service';
 import { CreatePatientDto } from './dto/create-patient.dto';
@@ -59,5 +61,15 @@ export class PatientsController {
   @ApiOperation({ summary: 'Update patient information' })
   update(@Param('id') id: string, @Body() updateData: Partial<CreatePatientDto>) {
     return this.patientsService.update(id, updateData);
+  }
+
+  @Get(':id/report/xml')
+  @ApiOperation({ summary: 'Export patient report as XML' })
+  async exportPatientReportXML(@Param('id') id: string, @Res() res: Response) {
+    const report = await this.patientsService.generateXMLReport(id);
+
+    res.setHeader('Content-Type', 'application/xml');
+    res.setHeader('Content-Disposition', `attachment; filename="patient-report-${id}.xml"`);
+    res.send(report);
   }
 }

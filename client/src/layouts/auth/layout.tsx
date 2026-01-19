@@ -52,7 +52,7 @@ export function AuthLayout({
       leftArea: (
         <>
           {/** @slot Logo */}
-          <Logo />
+          <Logo sx={{ width: 160, height: 80 }} />
         </>
       ),
       rightArea: (

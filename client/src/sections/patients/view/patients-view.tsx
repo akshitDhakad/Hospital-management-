@@ -66,14 +66,16 @@ export function PatientsView() {
       <Stack direction="row" alignItems="center" justifyContent="space-between" mb={5}>
         <Typography variant="h4">Patients</Typography>
 
-        <Button
-          variant="contained"
-          color="inherit"
-          startIcon={<Iconify icon="mingcute:add-line" />}
-          onClick={() => setCreateModalOpen(true)}
-        >
-          New Patient
-        </Button>
+        <Stack direction="row" spacing={2}>
+          <Button
+            variant="contained"
+            color="inherit"
+            startIcon={<Iconify icon="mingcute:add-line" />}
+            onClick={() => setCreateModalOpen(true)}
+          >
+            New Patient
+          </Button>
+        </Stack>
       </Stack>
 
       <Card>

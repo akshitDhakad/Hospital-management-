@@ -135,10 +135,26 @@ export function PatientsTable({ filters, onFiltersChange, onEdit, onDelete }: Pa
                     onClick={() => onEdit?.(patient)}
                     sx={{ mr: 1 }}
                     color="primary"
+                    title="Edit"
                   >
                     <Iconify icon="solar:pen-bold" />
                   </IconButton>
-                  <IconButton size="small" onClick={() => onDelete?.(patient)} color="error">
+                  <IconButton
+                    size="small"
+                    onClick={async () => {
+                      try {
+                        await api.exportPatientReportXML(patient.id);
+                      } catch (err: any) {
+                        alert(err.message || 'Failed to export report');
+                      }
+                    }}
+                    sx={{ mr: 1 }}
+                    color="info"
+                    title="Export Report (XML)"
+                  >
+                    <Iconify icon="solar:share-bold" />
+                  </IconButton>
+                  <IconButton size="small" onClick={() => onDelete?.(patient)} color="error" title="Delete">
                     <Iconify icon="solar:trash-bin-trash-bold" />
                   </IconButton>
                 </TableCell>

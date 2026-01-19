@@ -181,5 +181,59 @@ export const api = {
   getCurrentUserProfile: () => request<any>('/users/me'),
   updateUserProfile: (id: string, data: any) =>
     request<any>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }).catch(() => ({})), // May not exist
+
+  // Admin - Users Management
+  getAllUsers: (page?: number, limit?: number, roleCode?: string) => {
+    const params = new URLSearchParams();
+    if (page) params.append('page', page.toString());
+    if (limit) params.append('limit', limit.toString());
+    if (roleCode) params.append('roleCode', roleCode);
+    return request<any>(`/admin/users?${params.toString()}`).catch(() => ({ data: [], meta: { total: 0 } }));
+  },
+  toggleUserStatus: (userId: string, isActive: boolean) =>
+    request<any>(`/admin/users/${userId}/status`, { method: 'PATCH', body: JSON.stringify({ isActive }) }),
+
+  // Admin - Branches
+  getBranches: () => request<any[]>('/admin/branches').catch(() => []),
+  createBranch: (data: any) => request<any>('/admin/branches', { method: 'POST', body: JSON.stringify(data) }),
+  updateBranch: (id: string, data: any) =>
+    request<any>(`/admin/branches/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteBranch: (id: string) => request(`/admin/branches/${id}`, { method: 'DELETE' }),
+
+  // Admin - System Settings
+  getSystemSettings: () => request<any>('/admin/settings').catch(() => ({ hospitalName: '', logo: '' })),
+  updateSystemSettings: (data: { hospitalName?: string; logo?: string }) =>
+    request<any>('/admin/settings', { method: 'PUT', body: JSON.stringify(data) }),
+
+  // Enhanced Billing - Patient Bills
+  getPatientBills: (patientId: string) => request<any[]>(`/billing/patient/${patientId}`).catch(() => []),
+  generateBillPDF: (billId: string) =>
+    fetch(`${API_BASE_URL}/billing/${billId}/pdf`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+    })
+      .then((res) => res.blob())
+      .then((blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bill-${billId}.pdf`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      }),
+
+  // Patient Reports - XML Export
+  exportPatientReportXML: (patientId: string) =>
+    fetch(`${API_BASE_URL}/patients/${patientId}/report/xml`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+    })
+      .then((res) => res.blob())
+      .then((blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `patient-report-${patientId}.xml`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      }),
 };
 

@@ -11,6 +11,7 @@ import { AuthLayout } from 'src/layouts/auth';
 import { DashboardLayout } from 'src/layouts/dashboard';
 
 import { AuthGuard } from 'src/components/auth-guard';
+import { AdminGuard } from 'src/components/admin-guard';
 
 // ----------------------------------------------------------------------
 
@@ -33,6 +34,7 @@ export const BillingPage = lazy(() => import('src/pages/billing'));
 export const LaboratoryPage = lazy(() => import('src/pages/laboratory'));
 export const ReportsPage = lazy(() => import('src/pages/reports'));
 export const ProfilePage = lazy(() => import('src/pages/profile'));
+export const AdminPage = lazy(() => import('src/pages/admin'));
 
 const renderFallback = () => (
   <Box
@@ -80,6 +82,14 @@ export const routesSection: RouteObject[] = [
       { path: 'chat', element: <ChatPage /> },
       { path: 'user', element: <UserPage /> },
       { path: 'profile', element: <ProfilePage /> },
+      {
+        path: 'admin',
+        element: (
+          <AdminGuard>
+            <AdminPage />
+          </AdminGuard>
+        ),
+      },
       { path: 'products', element: <ProductsPage /> },
       { path: 'blog', element: <BlogPage /> },
     ],

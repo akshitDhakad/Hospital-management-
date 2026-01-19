@@ -8,7 +8,9 @@ import { api } from 'src/services/api';
 
 type AuthContextType = {
   user: User | null;
+  userRole: string | null;
   isAuthenticated: boolean;
+  isSuperAdmin: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   updateUser: (user: Partial<User>) => void;
@@ -24,6 +26,7 @@ type AuthProviderProps = {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
     // Load user from localStorage or fetch from API
@@ -33,6 +36,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       api
         .getCurrentUserProfile()
         .then((profile) => {
+          const roleCode = profile.role?.code || null;
           const userData: User = {
             id: profile.id,
             name: profile.staff
@@ -43,29 +47,61 @@ export function AuthProvider({ children }: AuthProviderProps) {
             status: 'online',
           };
           setUser(userData);
+          setUserRole(roleCode);
           localStorage.setItem('user', JSON.stringify(userData));
+          localStorage.setItem('userRole', roleCode || '');
         })
         .catch(() => {
-          // Fallback to stored user or demo
-          const stored = localStorage.getItem('user');
-          if (stored) {
-            try {
-              setUser(JSON.parse(stored));
-            } catch {
-              // Ignore parse errors
-            }
+          // Token might be expired, try refresh token
+          const refreshToken = localStorage.getItem('refreshToken');
+          if (refreshToken) {
+            // Try to refresh token
+            const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+            fetch(`${API_BASE_URL}/auth/refresh`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ refreshToken }),
+            })
+              .then((res) => res.json())
+              .then((data) => {
+                if (data.accessToken) {
+                  localStorage.setItem('token', data.accessToken);
+                  // Retry fetching profile
+                  return api.getCurrentUserProfile();
+                }
+                throw new Error('Refresh failed');
+              })
+              .then((profile) => {
+                const roleCode = profile.role?.code || null;
+                const userData: User = {
+                  id: profile.id,
+                  name: profile.staff
+                    ? `${profile.staff.firstName || ''} ${profile.staff.lastName || ''}`.trim() || profile.email
+                    : profile.email,
+                  email: profile.email,
+                  avatar: '/assets/images/avatar/avatar_1.jpg',
+                  status: 'online',
+                };
+                setUser(userData);
+                setUserRole(roleCode);
+                localStorage.setItem('user', JSON.stringify(userData));
+                localStorage.setItem('userRole', roleCode || '');
+              })
+              .catch(() => {
+                // Refresh failed, clear tokens
+                localStorage.removeItem('token');
+                localStorage.removeItem('refreshToken');
+                localStorage.removeItem('user');
+                localStorage.removeItem('userRole');
+              });
+          } else {
+            // No refresh token, clear everything
+            localStorage.removeItem('token');
+            localStorage.removeItem('refreshToken');
+            localStorage.removeItem('user');
+            localStorage.removeItem('userRole');
           }
         });
-    } else {
-      // No token, check for stored user
-      const stored = localStorage.getItem('user');
-      if (stored) {
-        try {
-          setUser(JSON.parse(stored));
-        } catch {
-          // Ignore parse errors
-        }
-      }
     }
   }, []);
 
@@ -95,6 +131,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // Fetch full profile after login
       try {
         const profile = await api.getCurrentUserProfile();
+        const roleCode = profile.role?.code || null;
         const userData: User = {
           id: profile.id,
           name: profile.staff
@@ -105,7 +142,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
           status: 'online',
         };
         setUser(userData);
+        setUserRole(roleCode);
         localStorage.setItem('user', JSON.stringify(userData));
+        localStorage.setItem('userRole', roleCode || '');
       } catch {
         // Fallback to basic user data from login response
         const userData: User = {
@@ -137,7 +176,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = () => {
     setUser(null);
+    setUserRole(null);
     localStorage.removeItem('user');
+    localStorage.removeItem('userRole');
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
   };
@@ -150,11 +191,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   };
 
+  // Load role from localStorage on mount
+  useEffect(() => {
+    const storedRole = localStorage.getItem('userRole');
+    if (storedRole) {
+      setUserRole(storedRole);
+    }
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
         user,
+        userRole,
         isAuthenticated: !!user,
+        isSuperAdmin: userRole === 'SUPER_ADMIN',
         login,
         logout,
         updateUser,

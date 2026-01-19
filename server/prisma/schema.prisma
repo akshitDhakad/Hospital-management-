@@ -583,3 +583,34 @@ model DischargeDiagnosis {
   @@index([icdCodeId])
   @@map("discharge_diagnoses")
 }
+
+// ============================================
+// BRANCH MANAGEMENT
+// ============================================
+
+model Branch {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  code        String   @unique
+  address     String?
+  phone       String?
+  email       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("branches")
+}
+
+// ============================================
+// SYSTEM SETTINGS
+// ============================================
+
+model SystemSettings {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  hospitalName String   @default("Hospital Management System")
+  logo         String?
+  updatedAt    DateTime @updatedAt
+
+  @@map("system_settings")
+}

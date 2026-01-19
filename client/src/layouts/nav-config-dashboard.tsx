@@ -7,9 +7,11 @@ export type NavItem = {
   path: string;
   icon: React.ReactNode;
   info?: React.ReactNode;
+  requiresSuperAdmin?: boolean;
 };
 
-export const navData = [
+export const getNavData = (isSuperAdmin: boolean = false) => {
+  const baseNav: NavItem[] = [
   {
     title: 'Dashboard',
     path: '/',
@@ -45,4 +47,18 @@ export const navData = [
     path: '/reports',
     icon: <Iconify icon="solar:chart-bold" width={24} height={24} />,
   },
-];
+  ];
+
+  if (isSuperAdmin) {
+    baseNav.push({
+      title: 'Admin',
+      path: '/admin',
+      icon: <Iconify icon="solar:settings-bold-duotone" width={24} height={24} />,
+      requiresSuperAdmin: true,
+    });
+  }
+
+  return baseNav;
+};
+
+export const navData = getNavData();

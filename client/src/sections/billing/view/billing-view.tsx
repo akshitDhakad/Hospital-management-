@@ -15,6 +15,7 @@ import { Iconify } from 'src/components/iconify';
 import { ConfirmDialog } from 'src/components/dialog/confirm-dialog';
 
 import { BillingTable } from './billing-table';
+import { PatientBillsView } from '../patient-bills';
 import { BillingFormModal } from '../modals/billing-form-modal';
 
 // ----------------------------------------------------------------------
@@ -84,20 +85,27 @@ export function BillingView() {
           <Tabs value={tab} onChange={(_, newValue) => setTab(newValue)}>
             <Tab label="OPD Bills" />
             <Tab label="IPD Bills" />
+            <Tab label="Patient Bills" />
           </Tabs>
         </Box>
-        <BillingTable
-          key={refreshKey}
-          type={tab === 0 ? 'opd' : 'ipd'}
-          onEdit={(bill) => {
-            setSelectedBill(bill);
-            setEditModalOpen(true);
-          }}
-          onDelete={(bill) => {
-            setSelectedBill(bill);
-            setDeleteDialogOpen(true);
-          }}
-        />
+        {tab === 2 ? (
+          <Box sx={{ p: 3 }}>
+            <PatientBillsView />
+          </Box>
+        ) : (
+          <BillingTable
+            key={refreshKey}
+            type={tab === 0 ? 'opd' : 'ipd'}
+            onEdit={(bill) => {
+              setSelectedBill(bill);
+              setEditModalOpen(true);
+            }}
+            onDelete={(bill) => {
+              setSelectedBill(bill);
+              setDeleteDialogOpen(true);
+            }}
+          />
+        )}
       </Card>
 
       <BillingFormModal

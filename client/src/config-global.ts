@@ -7,7 +7,8 @@ export type ConfigValue = {
   appVersion: string;
 };
 
+// Default config - will be overridden by settings context
 export const CONFIG: ConfigValue = {
-  appName: 'Minimal UI',
+  appName: 'Hospital Management System',
   appVersion: packageJson.version,
 };

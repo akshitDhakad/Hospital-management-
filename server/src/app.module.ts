@@ -15,6 +15,7 @@ import { BillingModule } from './billing/billing.module';
 import { LaboratoryModule } from './laboratory/laboratory.module';
 import { DischargeModule } from './discharge/discharge.module';
 import { ReportsModule } from './reports/reports.module';
+import { AdminModule } from './admin/admin.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 
 @Module({
@@ -35,6 +36,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
     LaboratoryModule,
     DischargeModule,
     ReportsModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [
