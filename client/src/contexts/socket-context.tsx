@@ -42,6 +42,7 @@ export function SocketProvider({ children, userId, serverUrl = 'http://localhost
     const newSocket = io(serverUrl, {
       auth: { userId },
       transports: ['websocket', 'polling'],
+      withCredentials: true,
     });
 
     newSocket.on('connect', () => {

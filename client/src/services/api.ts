@@ -73,6 +73,19 @@ export const api = {
   markNotificationAsRead: (id: string) => request(`/notifications/${id}/read`, { method: 'PUT' }),
   markAllNotificationsAsRead: () => request('/notifications/read-all', { method: 'PUT' }),
 
+  // Global search (patients, staff, OPD, IPD)
+  globalSearch: (q: string, limit?: number) => {
+    const params = new URLSearchParams();
+    params.set('q', q);
+    if (limit) params.set('limit', limit.toString());
+    return request<{
+      patients: { id: string; uhid: string; firstName: string; lastName: string; mobile: string }[];
+      staff: { id: string; employeeId: string; firstName: string; lastName: string; designation?: string }[];
+      opdRecords: { id: string; tokenNumber: number; patientName: string; consultationDate: string }[];
+      ipdAdmissions: { id: string; admissionNumber: string; patientName: string; status: string }[];
+    }>(`/search?${params.toString()}`);
+  },
+
   // Dashboard & Reports
   getStatistics: (startDate?: string, endDate?: string) => {
     const params = new URLSearchParams();
@@ -217,6 +230,7 @@ export const api = {
 
   // Admin - System Settings
   getSystemSettings: () => request<any>('/admin/settings').catch(() => ({ hospitalName: '', logo: '' })),
+  getPublicSettings: () => request<any>('/settings').catch(() => ({ hospitalName: 'Hospital Management System', logo: '' })),
   updateSystemSettings: (data: { hospitalName?: string; logo?: string }) =>
     request<any>('/admin/settings', { method: 'PUT', body: JSON.stringify(data) }),
 

@@ -26,12 +26,11 @@ export function SettingsProvider({ children }: SettingsProviderProps) {
 
   const loadSettings = async () => {
     try {
-      const settings = await api.getSystemSettings();
+      const settings = await api.getPublicSettings();
       setHospitalName(settings.hospitalName || 'Hospital Management System');
       setLogo(settings.logo || null);
-    } catch (error) {
-      console.error('Failed to load settings:', error);
-      // Keep defaults
+    } catch {
+      // Use defaults; avoid console noise for 403/network
     } finally {
       setLoading(false);
     }

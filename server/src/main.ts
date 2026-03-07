@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { IoAdapter } from '@nestjs/platform-socket.io';
 import session = require('express-session');
 import { AppModule } from './app.module';
 import { PrismaService } from './prisma/prisma.service';
@@ -8,6 +9,9 @@ import { PrismaSessionStore } from './session/prisma-session.store';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  // WebSocket: use Socket.IO adapter for real-time notifications/chat
+  app.useWebSocketAdapter(new IoAdapter(app));
 
   // Session middleware (cookie-based auth) — must run before routes
   const prisma = app.get(PrismaService);

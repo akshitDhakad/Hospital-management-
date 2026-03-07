@@ -15,6 +15,10 @@ import { LaboratoryModule } from './laboratory/laboratory.module';
 import { DischargeModule } from './discharge/discharge.module';
 import { ReportsModule } from './reports/reports.module';
 import { AdminModule } from './admin/admin.module';
+import { SearchModule } from './search/search.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { SettingsModule } from './settings/settings.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -34,6 +38,9 @@ import { AdminModule } from './admin/admin.module';
     DischargeModule,
     ReportsModule,
     AdminModule,
+    SearchModule,
+    NotificationsModule,
+    SettingsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

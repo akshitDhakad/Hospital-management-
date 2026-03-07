@@ -49,8 +49,8 @@ export function ProfileView() {
     if (!profile) return;
     try {
       await api.updateUserProfile(profile.id, data);
+      await loadProfile();
       alert('Profile updated successfully');
-      loadProfile();
     } catch (err: any) {
       throw new Error(err.message || 'Failed to update profile');
     }

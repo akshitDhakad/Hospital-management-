@@ -1,18 +1,25 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 import { api } from 'src/services/api';
+import { useAuth } from 'src/contexts/auth-context';
+
+const DEFAULT_WORKSPACE = [
+  { id: 'default', name: 'Main Branch', logo: '/assets/icons/workspaces/logo-1.webp', plan: 'Active' as const },
+];
 
 // ----------------------------------------------------------------------
 
 export function useBranches() {
-  const [branches, setBranches] = useState<any[]>([]);
+  const { isSuperAdmin } = useAuth();
+  const [branches, setBranches] = useState<any[]>(DEFAULT_WORKSPACE);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadBranches();
-  }, []);
-
-  const loadBranches = async () => {
+  const loadBranches = useCallback(async () => {
+    if (!isSuperAdmin) {
+      setBranches(DEFAULT_WORKSPACE);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const data = await api.getBranches();
@@ -23,29 +30,17 @@ export function useBranches() {
         logo: '/assets/icons/workspaces/logo-1.webp', // Default logo, can be updated
         plan: branch.isActive ? 'Active' : 'Inactive',
       }));
-      setBranches(workspaceData.length > 0 ? workspaceData : [
-        {
-          id: 'default',
-          name: 'Main Branch',
-          logo: '/assets/icons/workspaces/logo-1.webp',
-          plan: 'Active',
-        },
-      ]);
-    } catch (err) {
-      console.error('Failed to load branches:', err);
-      // Fallback to default
-      setBranches([
-        {
-          id: 'default',
-          name: 'Main Branch',
-          logo: '/assets/icons/workspaces/logo-1.webp',
-          plan: 'Active',
-        },
-      ]);
+      setBranches(workspaceData.length > 0 ? workspaceData : DEFAULT_WORKSPACE);
+    } catch {
+      setBranches(DEFAULT_WORKSPACE);
     } finally {
       setLoading(false);
     }
-  };
+  }, [isSuperAdmin]);
+
+  useEffect(() => {
+    loadBranches();
+  }, [loadBranches]);
 
   return { branches, loading, refresh: loadBranches };
 }

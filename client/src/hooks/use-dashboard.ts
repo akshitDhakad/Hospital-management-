@@ -96,7 +96,16 @@ export function useDashboard(refreshInterval = 30000): DashboardData {
       const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0, 23, 59, 59);
       const lastMonthEndStr = lastMonthEnd.toISOString();
 
-      // Fetch all data in parallel
+      // Fetch all data in parallel; each has .catch so one failure (e.g. connection reset) doesn't break the dashboard
+      const defaultStats = {
+        patientCount: 0,
+        opdCount: 0,
+        ipdCount: 0,
+        totalRevenue: 0,
+      };
+      const defaultPatientsMeta = { data: [], meta: { total: 0, page: 1, limit: 1, totalPages: 0 } };
+      const defaultOPDMeta = { data: [], meta: { total: 0, page: 1, limit: 1, totalPages: 0 } };
+
       const [
         todayStats,
         yesterdayStats,
@@ -109,43 +118,37 @@ export function useDashboard(refreshInterval = 30000): DashboardData {
         staff,
         dailyCollection,
       ] = await Promise.all([
-        // Today's statistics
-        api.getStatistics(todayStr, todayStr),
-        // Yesterday's statistics for comparison
-        api.getStatistics(yesterdayStr, yesterdayStr),
-        // This month's statistics
-        api.getStatistics(startOfMonthStr, endOfMonthStr),
-        // Last month's statistics for comparison
-        api.getStatistics(lastMonthStartStr, lastMonthEndStr),
-        // Total patients (get first page to get total count)
-        api.getPatients(1, 1),
-        // Today's OPD records
-        api.getOPDRecords(1, 1, { date: todayStr }),
-        // All beds
-        api.getBeds(),
-        // Lab tests
+        api.getStatistics(todayStr, todayStr).catch(() => defaultStats),
+        api.getStatistics(yesterdayStr, yesterdayStr).catch(() => defaultStats),
+        api.getStatistics(startOfMonthStr, endOfMonthStr).catch(() => defaultStats),
+        api.getStatistics(lastMonthStartStr, lastMonthEndStr).catch(() => defaultStats),
+        api.getPatients(1, 1).catch(() => defaultPatientsMeta),
+        api.getOPDRecords(1, 1, { date: todayStr }).catch(() => defaultOPDMeta),
+        api.getBeds().catch(() => []),
         api.getLabTests().catch(() => []),
-        // Staff
         api.getStaff().catch(() => []),
-        // Daily collection
         api.getDailyCollection(todayStr).catch(() => ({ grandTotal: 0, opd: { count: 0 }, ipd: { count: 0 } })),
       ]);
 
-      // Calculate beds occupied
-      const occupiedBeds = beds.filter((bed: any) => bed.isOccupied).length;
+      // Calculate beds occupied (beds may be [] on failure)
+      const occupiedBeds = Array.isArray(beds) ? beds.filter((bed: any) => bed.isOccupied).length : 0;
 
-      // Calculate doctors on duty (active staff with designation DOCTOR)
-      const doctorsOnDuty = staff.filter(
+      // Calculate doctors on duty (staff may be [] on failure)
+      const staffList = Array.isArray(staff) ? staff : [];
+      const doctorsOnDuty = staffList.filter(
         (s: any) => s.isActive && (s.designation?.toUpperCase().includes('DOCTOR') || s.designation === 'DOCTOR'),
       ).length;
 
       // Calculate pending bills (OPD + IPD bills with status PENDING or PARTIAL)
       // Since we don't have a direct endpoint, we'll estimate based on revenue difference
       // This is a placeholder - ideally we'd have a bills endpoint
-      const pendingBills = Math.max(0, Math.floor((todayStats.totalRevenue - dailyCollection.grandTotal) / 1000));
+      const pendingBills = Math.max(
+        0,
+        Math.floor(((todayStats?.totalRevenue ?? 0) - (dailyCollection?.grandTotal ?? 0)) / 1000),
+      );
 
       // Use lab tests count (total available tests)
-      const labTestsCount = labTests.length;
+      const labTestsCount = Array.isArray(labTests) ? labTests.length : 0;
 
       // Fetch weekly visits data (last 7 days) - optimized approach
       const weekStart = new Date(today);
@@ -176,13 +179,13 @@ export function useDashboard(refreshInterval = 30000): DashboardData {
 
       const weekDataResults = await Promise.all(weekDataPromises);
       weekDataResults.forEach(([dayOPD, dayIPD]) => {
-        weeklyOPDData.push(dayOPD.meta.total);
-        weeklyIPDData.push(dayIPD.ipdCount);
+        weeklyOPDData.push(dayOPD?.meta?.total ?? 0);
+        weeklyIPDData.push(dayIPD?.ipdCount ?? 0);
       });
 
       // Get department distribution from staff
       const departmentMap = new Map<string, number>();
-      staff.forEach((s: any) => {
+      staffList.forEach((s: any) => {
         if (s.department?.name) {
           departmentMap.set(s.department.name, (departmentMap.get(s.department.name) || 0) + 1);
         }
@@ -198,13 +201,13 @@ export function useDashboard(refreshInterval = 30000): DashboardData {
       ]);
 
       const activities: ActivityItem[] = [
-        ...recentOPD.data.map((opd: any) => ({
+        ...(recentOPD?.data ?? []).map((opd: any) => ({
           id: opd.id,
           type: 'OPD',
           title: `OPD Consultation - ${opd.patient?.firstName || 'Patient'} ${opd.patient?.lastName || ''}`,
           time: opd.consultationDate,
         })),
-        ...recentIPD.data.map((ipd: any) => ({
+        ...(recentIPD?.data ?? []).map((ipd: any) => ({
           id: ipd.id,
           type: 'IPD',
           title: `IPD Admission - ${ipd.patient?.firstName || 'Patient'} ${ipd.patient?.lastName || ''}`,
@@ -219,18 +222,18 @@ export function useDashboard(refreshInterval = 30000): DashboardData {
         .slice(0, 10);
 
       setStats({
-        totalPatients: patientsData.meta.total,
-        opdToday: todayOPD.meta.total,
-        ipdAdmissions: todayStats.ipdCount,
-        todayRevenue: dailyCollection.grandTotal,
+        totalPatients: patientsData?.meta?.total ?? 0,
+        opdToday: todayOPD?.meta?.total ?? 0,
+        ipdAdmissions: todayStats?.ipdCount ?? 0,
+        todayRevenue: dailyCollection?.grandTotal ?? 0,
         labTests: labTestsCount,
         bedsOccupied: occupiedBeds,
         doctorsOnDuty,
         pendingBills,
-        previousTotalPatients: lastMonthStats.patientCount,
-        previousOPDToday: yesterdayStats.opdCount,
-        previousIPDAdmissions: yesterdayStats.ipdCount,
-        previousTodayRevenue: dailyCollection.grandTotal * 0.85, // Estimate - would need yesterday's collection
+        previousTotalPatients: lastMonthStats?.patientCount ?? 0,
+        previousOPDToday: yesterdayStats?.opdCount ?? 0,
+        previousIPDAdmissions: yesterdayStats?.ipdCount ?? 0,
+        previousTodayRevenue: (dailyCollection?.grandTotal ?? 0) * 0.85, // Estimate - would need yesterday's collection
       });
 
       setWeeklyVisits({
@@ -243,7 +246,10 @@ export function useDashboard(refreshInterval = 30000): DashboardData {
       setRecentActivities(activities);
     } catch (err) {
       setError(err instanceof Error ? err : new Error('Failed to fetch dashboard data'));
-      console.error('Dashboard data fetch error:', err);
+      // Avoid noisy console for transient network errors
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('Dashboard data fetch error:', err);
+      }
     } finally {
       setLoading(false);
     }
