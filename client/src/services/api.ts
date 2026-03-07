@@ -4,19 +4,25 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
 
 async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
-  const token = localStorage.getItem('token');
 
   const response = await fetch(url, {
     ...options,
+    credentials: 'include', // Send session cookie with every request
     headers: {
       'Content-Type': 'application/json',
-      ...(token && { Authorization: `Bearer ${token}` }),
       ...options?.headers,
     },
   });
 
   if (!response.ok) {
-    throw new Error(`API Error: ${response.statusText}`);
+    let message = response.statusText;
+    try {
+      const body = await response.json();
+      if (body?.message) message = Array.isArray(body.message) ? body.message.join(', ') : body.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(message);
   }
 
   return response.json();
@@ -177,10 +183,19 @@ export const api = {
   enterTestResult: (requestId: string, data: any) =>
     request<any>(`/laboratory/requests/${requestId}/result`, { method: 'POST', body: JSON.stringify(data) }),
 
+  // Auth (session cookie)
+  getSessionUser: () => request<any>('/auth/me'),
+  login: (email: string, password: string) =>
+    request<{ user: any }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: () => request<{ message: string }>('/auth/logout', { method: 'POST' }),
+
   // User Profile
   getCurrentUserProfile: () => request<any>('/users/me'),
   updateUserProfile: (id: string, data: any) =>
-    request<any>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }).catch(() => ({})), // May not exist
+    request<any>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   // Admin - Users Management
   getAllUsers: (page?: number, limit?: number, roleCode?: string) => {
@@ -208,9 +223,7 @@ export const api = {
   // Enhanced Billing - Patient Bills
   getPatientBills: (patientId: string) => request<any[]>(`/billing/patient/${patientId}`).catch(() => []),
   generateBillPDF: (billId: string) =>
-    fetch(`${API_BASE_URL}/billing/${billId}/pdf`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    })
+    fetch(`${API_BASE_URL}/billing/${billId}/pdf`, { credentials: 'include' })
       .then((res) => res.blob())
       .then((blob) => {
         const url = window.URL.createObjectURL(blob);
@@ -223,9 +236,7 @@ export const api = {
 
   // Patient Reports - XML Export
   exportPatientReportXML: (patientId: string) =>
-    fetch(`${API_BASE_URL}/patients/${patientId}/report/xml`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    })
+    fetch(`${API_BASE_URL}/patients/${patientId}/report/xml`, { credentials: 'include' })
       .then((res) => res.blob())
       .then((blob) => {
         const url = window.URL.createObjectURL(blob);

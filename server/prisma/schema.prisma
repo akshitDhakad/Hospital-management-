@@ -614,3 +614,13 @@ model SystemSettings {
 
   @@map("system_settings")
 }
+
+// Server-side session store for cookie-based auth
+model Session {
+  id     String   @id @map("_id") // session id (sid) from express-session
+  data   String?  // JSON serialized session
+  expires DateTime
+
+  @@index([expires])
+  @@map("sessions")
+}

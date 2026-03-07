@@ -1,11 +1,11 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { BedsService } from './beds.service';
-import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
+import { SessionAuthGuard } from '../../auth/guards/session-auth.guard';
 
 @ApiTags('Beds')
 @Controller('beds')
-@UseGuards(JwtAuthGuard)
+@UseGuards(SessionAuthGuard)
 @ApiBearerAuth()
 export class BedsController {
   constructor(private readonly bedsService: BedsService) {}

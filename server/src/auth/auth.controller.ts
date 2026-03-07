@@ -1,9 +1,10 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, Get, Body, HttpCode, HttpStatus, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { Request } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { SessionAuthGuard } from './guards/session-auth.guard';
 import { Public } from './decorators/public.decorator';
 
 @ApiTags('Authentication')
@@ -14,47 +15,50 @@ export class AuthController {
   @Post('login')
   @Public()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'User login' })
+  @ApiOperation({ summary: 'User login (sets session cookie)' })
   @ApiResponse({ status: 200, description: 'Login successful' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
-  async login(@Body() loginDto: LoginDto) {
-    return this.authService.login(loginDto);
+  async login(@Body() loginDto: LoginDto, @Req() req: Request) {
+    const result = await this.authService.login(loginDto);
+    // Store user id in session; cookie is set automatically by express-session
+    const session = req.session as { userId?: string; email?: string };
+    session.userId = result.user.id;
+    session.email = result.user.email;
+    return { user: result.user };
   }
 
   @Post('register')
   @Public()
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Register new user (Admin only)' })
+  @ApiOperation({ summary: 'Register new user' })
   @ApiResponse({ status: 201, description: 'User registered successfully' })
-  async register(@Body() registerDto: RegisterDto) {
-    return this.authService.register(registerDto);
+  async register(@Body() registerDto: RegisterDto, @Req() req: Request) {
+    const result = await this.authService.register(registerDto);
+    const session = req.session as { userId?: string; email?: string };
+    session.userId = result.user.id;
+    session.email = result.user.email;
+    return { user: result.user };
   }
 
-  @Post('refresh')
-  @Public()
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Refresh access token' })
-  @ApiResponse({ status: 200, description: 'Token refreshed successfully' })
-  async refreshToken(@Body('refreshToken') refreshToken: string) {
-    return this.authService.refreshToken(refreshToken);
+  @Get('me')
+  @UseGuards(SessionAuthGuard)
+  @ApiOperation({ summary: 'Get current user from session' })
+  @ApiResponse({ status: 200, description: 'Current user information' })
+  getMe(@Req() req: Request & { user: { sub: string; email: string; role: unknown; staff: unknown } }) {
+    return req.user;
   }
 
   @Post('logout')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionAuthGuard)
   @HttpCode(HttpStatus.OK)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'User logout' })
+  @ApiOperation({ summary: 'User logout (destroys session)' })
   @ApiResponse({ status: 200, description: 'Logged out successfully' })
-  async logout(@Req() req: any, @Body('refreshToken') refreshToken?: string) {
-    return this.authService.logout(req.user.sub, refreshToken);
-  }
-
-  @Post('me')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get current user' })
-  @ApiResponse({ status: 200, description: 'Current user information' })
-  async getMe(@Req() req: any) {
-    return req.user;
+  logout(@Req() req: Request) {
+    return new Promise<void>((resolve, reject) => {
+      req.session.destroy((err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    }).then(() => ({ message: 'Logged out successfully' }));
   }
 }

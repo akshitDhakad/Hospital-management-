@@ -1,27 +1,51 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import session = require('express-session');
 import { AppModule } from './app.module';
+import { PrismaService } from './prisma/prisma.service';
+import { PrismaSessionStore } from './session/prisma-session.store';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  // Session middleware (cookie-based auth) — must run before routes
+  const prisma = app.get(PrismaService);
+  const sessionStore = new PrismaSessionStore(prisma);
+  const sessionSecret = process.env.SESSION_SECRET || process.env.JWT_SECRET || 'change-me-in-production';
+  const isProduction = process.env.NODE_ENV === 'production';
+  const cookieMaxAge = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+  app.use(
+    session({
+      store: sessionStore,
+      secret: sessionSecret,
+      resave: false,
+      saveUninitialized: false,
+      name: 'hms.sid',
+      cookie: {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? 'strict' : 'lax',
+        maxAge: cookieMaxAge,
+      },
+    }),
+  );
 
   // Enable CORS
   const frontendUrl = process.env.FRONTEND_URL || process.env.CORS_ORIGIN;
   const allowedOrigins = frontendUrl
     ? frontendUrl.split(',').map((url) => url.trim())
-    : ['http://localhost:3001', 'http://localhost:3039', 'http://localhost:3000'];
+    : ['http://localhost:3001', 'http://localhost:3039', 'http://localhost:3000', 'http://localhost:5173'];
 
   app.enableCors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps or curl requests)
       if (!origin) {
         return callback(null, true);
       }
       if (allowedOrigins.indexOf(origin) !== -1) {
         callback(null, true);
       } else {
-        // In development, allow any localhost origin
         if (process.env.NODE_ENV !== 'production' && origin.startsWith('http://localhost:')) {
           callback(null, true);
         } else {

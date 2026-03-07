@@ -2,11 +2,11 @@ import { Controller, Get, Post, Body, Param, Query, Res, UseGuards } from '@nest
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Response } from 'express';
 import { BillingService } from './billing.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
 
 @ApiTags('Billing')
 @Controller('billing')
-@UseGuards(JwtAuthGuard)
+@UseGuards(SessionAuthGuard)
 @ApiBearerAuth()
 export class BillingController {
   constructor(private readonly billingService: BillingService) {}

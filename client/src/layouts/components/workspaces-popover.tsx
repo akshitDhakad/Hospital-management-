@@ -21,9 +21,11 @@ export type WorkspacesPopoverProps = ButtonBaseProps & {
     logo: string;
     plan: string;
   }[];
+  /** When true, show only the workspace avatar (for collapsed sidebar). */
+  collapsed?: boolean;
 };
 
-export function WorkspacesPopover({ data = [], sx, ...other }: WorkspacesPopoverProps) {
+export function WorkspacesPopover({ data = [], collapsed, sx, ...other }: WorkspacesPopoverProps) {
   const [workspace, setWorkspace] = useState(data[0]);
 
   const [openPopover, setOpenPopover] = useState<HTMLButtonElement | null>(null);
@@ -51,6 +53,68 @@ export function WorkspacesPopover({ data = [], sx, ...other }: WorkspacesPopover
   const renderLabel = (plan: string) => (
     <Label color={plan === 'Free' ? 'default' : 'info'}>{plan}</Label>
   );
+
+  if (collapsed) {
+    return (
+      <>
+        <ButtonBase
+          disableRipple
+          onClick={handleOpenPopover}
+          title={workspace?.name}
+          sx={{
+            width: 40,
+            height: 40,
+            borderRadius: 1.5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            bgcolor: (theme) => varAlpha(theme.vars.palette.grey['500Channel'], 0.08),
+            ...sx,
+          }}
+          {...other}
+        >
+          {workspace?.logo
+            ? renderAvatar(workspace.name, workspace.logo)
+            : <Iconify width={24} icon="solar:hospital-bold" />}
+        </ButtonBase>
+        <Popover open={!!openPopover} anchorEl={openPopover} onClose={handleClosePopover}>
+          <MenuList
+            disablePadding
+            sx={{
+              p: 0.5,
+              gap: 0.5,
+              width: 260,
+              display: 'flex',
+              flexDirection: 'column',
+              [`& .${menuItemClasses.root}`]: {
+                p: 1.5,
+                gap: 1.5,
+                borderRadius: 0.75,
+                [`&.${menuItemClasses.selected}`]: {
+                  bgcolor: 'action.selected',
+                  fontWeight: 'fontWeightSemiBold',
+                },
+              },
+            }}
+          >
+            {data.map((option) => (
+              <MenuItem
+                key={option.id}
+                selected={option.id === workspace?.id}
+                onClick={() => handleChangeWorkspace(option)}
+              >
+                {renderAvatar(option.name, option.logo)}
+                <Box component="span" sx={{ flexGrow: 1 }}>
+                  {option.name}
+                </Box>
+                {renderLabel(option.plan)}
+              </MenuItem>
+            ))}
+          </MenuList>
+        </Popover>
+      </>
+    );
+  }
 
   return (
     <>

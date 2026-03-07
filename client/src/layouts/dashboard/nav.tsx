@@ -29,6 +29,8 @@ export type NavContentProps = {
     bottomArea?: React.ReactNode;
   };
   workspaces: WorkspacesPopoverProps['data'];
+  /** When true, only icons are shown (narrow sidebar). */
+  collapsed?: boolean;
   sx?: SxProps<Theme>;
 };
 
@@ -36,16 +38,16 @@ export function NavDesktop({
   sx,
   data,
   slots,
+  open = true,
   workspaces,
   layoutQuery,
-}: NavContentProps & { layoutQuery: Breakpoint }) {
+}: NavContentProps & { layoutQuery: Breakpoint; open?: boolean }) {
   const theme = useTheme();
 
   return (
     <Box
       sx={{
         pt: 2.5,
-        px: 2.5,
         top: 0,
         left: 0,
         height: 1,
@@ -53,15 +55,25 @@ export function NavDesktop({
         position: 'fixed',
         flexDirection: 'column',
         zIndex: 'var(--layout-nav-zIndex)',
-        width: 'var(--layout-nav-vertical-width)',
         borderRight: `1px solid ${varAlpha(theme.vars.palette.grey['500Channel'], 0.12)}`,
+        transition: theme.transitions.create(['width', 'padding-left', 'padding-right'], {
+          easing: 'var(--layout-transition-easing, ease-in-out)',
+          duration: 'var(--layout-transition-duration, 200ms)',
+        }),
         [theme.breakpoints.up(layoutQuery)]: {
           display: 'flex',
+          width: open ? 'var(--layout-nav-vertical-width)' : 'var(--layout-nav-vertical-width-collapsed)',
+          px: open ? 2.5 : 1,
         },
         ...sx,
       }}
     >
-      <NavContent data={data} slots={slots} workspaces={workspaces} />
+      <NavContent
+        data={data}
+        slots={slots}
+        workspaces={workspaces}
+        collapsed={!open}
+      />
     </Box>
   );
 }
@@ -106,16 +118,22 @@ export function NavMobile({
 
 // ----------------------------------------------------------------------
 
-export function NavContent({ data, slots, workspaces, sx }: NavContentProps) {
+export function NavContent({ data, slots, workspaces, collapsed, sx }: NavContentProps) {
   const pathname = usePathname();
 
   return (
     <>
-      <Logo sx={{ width:160, height: 64 }} />
+      <Logo
+        sx={{
+          width: collapsed ? 40 : 160,
+          height: collapsed ? 40 : 64,
+          minWidth: collapsed ? 40 : undefined,
+        }}
+      />
 
-      {slots?.topArea}
+      {!collapsed && slots?.topArea}
 
-      <WorkspacesPopover data={workspaces} sx={{ my: 2 }} />
+      <WorkspacesPopover data={workspaces} collapsed={collapsed} sx={{ my: collapsed ? 1 : 2 }} />
 
       <Scrollbar fillContent>
         <Box
@@ -146,12 +164,14 @@ export function NavContent({ data, slots, workspaces, sx }: NavContentProps) {
                     disableGutters
                     component={RouterLink}
                     href={item.path}
+                    title={collapsed ? item.title : undefined}
                     sx={[
                       (theme) => ({
-                        pl: 2,
+                        pl: collapsed ? 0 : 2,
                         py: 1,
-                        gap: 2,
-                        pr: 1.5,
+                        gap: collapsed ? 0 : 2,
+                        pr: collapsed ? 0 : 1.5,
+                        justifyContent: collapsed ? 'center' : 'flex-start',
                         borderRadius: 0.75,
                         typography: 'body2',
                         fontWeight: 'fontWeightMedium',
@@ -168,15 +188,18 @@ export function NavContent({ data, slots, workspaces, sx }: NavContentProps) {
                       }),
                     ]}
                   >
-                    <Box component="span" sx={{ width: 24, height: 24 }}>
+                    <Box component="span" sx={{ width: 24, height: 24, flexShrink: 0 }}>
                       {item.icon}
                     </Box>
 
-                    <Box component="span" sx={{ flexGrow: 1 }}>
-                      {item.title}
-                    </Box>
-
-                    {item.info && item.info}
+                    {!collapsed && (
+                      <>
+                        <Box component="span" sx={{ flexGrow: 1 }}>
+                          {item.title}
+                        </Box>
+                        {item.info && item.info}
+                      </>
+                    )}
                   </ListItemButton>
                 </ListItem>
               );
@@ -185,7 +208,7 @@ export function NavContent({ data, slots, workspaces, sx }: NavContentProps) {
         </Box>
       </Scrollbar>
 
-      {slots?.bottomArea}
+      {!collapsed && slots?.bottomArea}
     </>
   );
 }

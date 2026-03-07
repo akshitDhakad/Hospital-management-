@@ -27,7 +27,7 @@ const roles = [
 
 export function SignUpView() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { refreshUser } = useAuth();
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -71,9 +71,8 @@ export function SignUpView() {
       const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
       const response = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: formData.email,
           password: formData.password,
@@ -87,35 +86,15 @@ export function SignUpView() {
         throw new Error(data.message || 'Registration failed');
       }
 
-      // Store tokens
-      if (data.accessToken) {
-        localStorage.setItem('token', data.accessToken);
-        localStorage.setItem('refreshToken', data.refreshToken || '');
-        
-        // Store user data
-        const userData = {
-          id: data.user.id,
-          name: data.user.staff?.firstName
-            ? `${data.user.staff.firstName} ${data.user.staff.lastName || ''}`.trim()
-            : data.user.email,
-          email: data.user.email,
-          avatar: '/assets/images/avatar/avatar_1.jpg',
-          status: 'online',
-        };
-        localStorage.setItem('user', JSON.stringify(userData));
-      }
-
-      // Update auth context
-      await login(formData.email, formData.password);
-
-      // Redirect to dashboard
+      // Session cookie is set by server; refresh auth state from session
+      await refreshUser();
       router.push('/');
     } catch (err: any) {
       setError(err.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }
-  }, [formData, login, router]);
+  }, [formData, refreshUser, router]);
 
   const renderForm = (
     <Box

@@ -21,6 +21,7 @@ import { Searchbar } from '../components/searchbar';
 import { getNavData } from '../nav-config-dashboard';
 import { _workspaces } from '../nav-config-workspace';
 import { MenuButton } from '../components/menu-button';
+import { SidebarToggler } from '../components/sidebar-toggler';
 import { HeaderSection } from '../core/header-section';
 import { LayoutSection } from '../core/layout-section';
 import { AccountPopover } from '../components/account-popover';
@@ -56,6 +57,7 @@ export function DashboardLayout({
   const { branches } = useBranches();
 
   const { value: open, onFalse: onClose, onTrue: onOpen } = useBoolean();
+  const { value: sidebarOpen, onToggle: onToggleSidebar } = useBoolean(true);
 
   const navData = getNavData(isSuperAdmin);
   const workspaces = branches.length > 0 ? branches : _workspaces;
@@ -79,6 +81,12 @@ export function DashboardLayout({
           <MenuButton
             onClick={onOpen}
             sx={{ mr: 1, ml: -1, [theme.breakpoints.up(layoutQuery)]: { display: 'none' } }}
+          />
+          {/** @slot Sidebar toggler (desktop) */}
+          <SidebarToggler
+            open={sidebarOpen}
+            onClick={onToggleSidebar}
+            sx={{ display: 'none', [theme.breakpoints.up(layoutQuery)]: { display: 'inline-flex' } }}
           />
           <NavMobile data={navData} open={open} onClose={onClose} workspaces={workspaces} />
         </>
@@ -127,7 +135,12 @@ export function DashboardLayout({
        * @Sidebar
        *************************************** */
       sidebarSection={
-        <NavDesktop data={navData} layoutQuery={layoutQuery} workspaces={workspaces} />
+        <NavDesktop
+          data={navData}
+          open={sidebarOpen}
+          layoutQuery={layoutQuery}
+          workspaces={workspaces}
+        />
       }
       /** **************************************
        * @Footer
@@ -141,7 +154,7 @@ export function DashboardLayout({
         {
           [`& .${layoutClasses.sidebarContainer}`]: {
             [theme.breakpoints.up(layoutQuery)]: {
-              pl: 'var(--layout-nav-vertical-width)',
+              pl: sidebarOpen ? 'var(--layout-nav-vertical-width)' : 'var(--layout-nav-vertical-width-collapsed)',
               transition: theme.transitions.create(['padding-left'], {
                 easing: 'var(--layout-transition-easing)',
                 duration: 'var(--layout-transition-duration)',

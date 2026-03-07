@@ -10,18 +10,19 @@ type AdminGuardProps = {
 };
 
 export function AdminGuard({ children }: AdminGuardProps) {
-  const { isAuthenticated, isSuperAdmin } = useAuth();
+  const { isAuthenticated, isSuperAdmin, isLoading } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
+    if (isLoading) return;
     if (!isAuthenticated) {
       navigate('/sign-in', { replace: true });
     } else if (!isSuperAdmin) {
       navigate('/', { replace: true });
     }
-  }, [isAuthenticated, isSuperAdmin, navigate]);
+  }, [isAuthenticated, isSuperAdmin, isLoading, navigate]);
 
-  if (!isAuthenticated || !isSuperAdmin) {
+  if (isLoading || !isAuthenticated || !isSuperAdmin) {
     return null;
   }
 

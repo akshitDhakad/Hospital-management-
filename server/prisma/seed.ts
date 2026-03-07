@@ -1,3 +1,9 @@
+import * as path from 'path';
+import * as dotenv from 'dotenv';
+
+// Load .env from server root (required when running seed via ts-node)
+dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
+
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
