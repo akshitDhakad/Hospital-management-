@@ -3,7 +3,9 @@ import type { ChatMessage } from 'src/types';
 import { useRef, useState, useEffect, useCallback } from 'react';
 
 import Box from '@mui/material/Box';
+import Link from '@mui/material/Link';
 import Avatar from '@mui/material/Avatar';
+import Tooltip from '@mui/material/Tooltip';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
@@ -19,10 +21,40 @@ import { Scrollbar } from 'src/components/scrollbar';
 
 // ----------------------------------------------------------------------
 
+const MAX_FILE_SIZE_MB = 10;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+
 type ChatWindowProps = {
   roomId: string;
   onRoomUpdated?: () => void;
 };
+
+/** Single tick = sent, double tick = delivered, double tick blue = read */
+function MessageStatusTicks({ message, isOwn }: { message: ChatMessage; isOwn: boolean }) {
+  if (!isOwn) return null;
+  const read = Array.isArray(message.readBy) && message.readBy.length > 0;
+  const size = 14;
+  return (
+    <Tooltip title={read ? 'Read' : 'Sent'}>
+      <Box component="span" sx={{ ml: 0.5, display: 'inline-flex', alignItems: 'center' }}>
+        <Iconify
+          icon="solar:check-read-bold"
+          width={size}
+          sx={read ? { color: 'primary.main' } : { color: 'grey.500', opacity: 0.9 }}
+        />
+        <Iconify
+          icon="solar:check-read-bold"
+          width={size}
+          sx={
+            read
+              ? { color: 'primary.main', ml: -0.75 }
+              : { color: 'grey.500', opacity: 0.9, ml: -0.75 }
+          }
+        />
+      </Box>
+    </Tooltip>
+  );
+}
 
 export function ChatWindow({ roomId, onRoomUpdated }: ChatWindowProps) {
   const { user } = useAuth();
@@ -31,6 +63,9 @@ export function ChatWindow({ roomId, onRoomUpdated }: ChatWindowProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const loadRoom = useCallback(async () => {
@@ -64,9 +99,9 @@ export function ChatWindow({ roomId, onRoomUpdated }: ChatWindowProps) {
     if (isConnected && roomId) {
       joinChat(roomId);
     }
-    const handleMessage = (message: ChatMessage) => {
-      if (message.chatId === roomId) {
-        setMessages((prev) => [...prev, message]);
+    const handleMessage = (msg: ChatMessage) => {
+      if (msg.chatId === roomId) {
+        setMessages((prev) => [...prev, msg]);
         onRoomUpdated?.();
       }
     };
@@ -81,12 +116,35 @@ export function ChatWindow({ roomId, onRoomUpdated }: ChatWindowProps) {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSend = () => {
-    if (input.trim() && isConnected && roomId) {
-      sendMessage(roomId, input.trim());
-      setInput('');
-    }
-  };
+  const handleSend = useCallback(() => {
+    if ((!input.trim() && !uploading) || !isConnected || !roomId) return;
+    sendMessage(roomId, input.trim());
+    setInput('');
+  }, [input, uploading, isConnected, roomId, sendMessage]);
+
+  const handleFileSelect = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file || !roomId || !isConnected) return;
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        setUploadError(`File must be under ${MAX_FILE_SIZE_MB}MB`);
+        return;
+      }
+      setUploadError(null);
+      setUploading(true);
+      try {
+        const { url, fileName, fileSize } = await api.uploadChatFile(file);
+        const type = file.type.startsWith('image/') ? 'image' : 'file';
+        sendMessage(roomId, fileName || 'Attachment', type, { fileUrl: url, fileName, fileSize });
+      } catch (err) {
+        setUploadError((err as Error).message || 'Upload failed');
+      } finally {
+        setUploading(false);
+      }
+    },
+    [roomId, isConnected, sendMessage],
+  );
 
   if (loading || !room) {
     return (
@@ -115,6 +173,7 @@ export function ChatWindow({ roomId, onRoomUpdated }: ChatWindowProps) {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {messages.map((message) => {
             const isOwn = message.senderId === user?.id;
+            const msg = message as ChatMessage & { fileUrl?: string; fileName?: string; fileSize?: number };
             return (
               <Box
                 key={message.id}
@@ -146,10 +205,47 @@ export function ChatWindow({ roomId, onRoomUpdated }: ChatWindowProps) {
                       {(message as any).sender.name}
                     </Typography>
                   )}
-                  <Typography variant="body2">{message.content}</Typography>
-                  <Typography variant="caption" sx={{ display: 'block', mt: 0.5, opacity: 0.7 }}>
-                    {fTime(message.createdAt)}
-                  </Typography>
+                  {msg.type === 'image' && msg.fileUrl ? (
+                    <Box sx={{ mb: 0.5 }}>
+                      <Link href={msg.fileUrl} target="_blank" rel="noopener noreferrer" sx={{ display: 'block' }}>
+                        <Box
+                          component="img"
+                          src={msg.fileUrl}
+                          alt={msg.content || 'Image'}
+                          sx={{ maxWidth: '100%', maxHeight: 240, borderRadius: 1 }}
+                        />
+                      </Link>
+                      {msg.content && (
+                        <Typography variant="body2" sx={{ mt: 0.5 }}>
+                          {msg.content}
+                        </Typography>
+                      )}
+                    </Box>
+                  ) : msg.type === 'file' && msg.fileUrl ? (
+                    <Box>
+                      <Link
+                        href={msg.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        sx={{ color: 'inherit', textDecoration: 'underline' }}
+                      >
+                        {msg.fileName || 'Download file'}
+                      </Link>
+                      {msg.fileSize != null && (
+                        <Typography variant="caption" sx={{ display: 'block', opacity: 0.8 }}>
+                          {(msg.fileSize / 1024).toFixed(1)} KB
+                        </Typography>
+                      )}
+                    </Box>
+                  ) : (
+                    <Typography variant="body2">{message.content}</Typography>
+                  )}
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5, mt: 0.5 }}>
+                    <Typography variant="caption" sx={{ opacity: 0.7 }}>
+                      {fTime(message.createdAt)}
+                    </Typography>
+                    <MessageStatusTicks message={message} isOwn={isOwn} />
+                  </Box>
                 </Box>
               </Box>
             );
@@ -158,7 +254,29 @@ export function ChatWindow({ roomId, onRoomUpdated }: ChatWindowProps) {
         </Box>
       </Scrollbar>
 
-      <Box sx={{ p: 2, borderTop: 1, borderColor: 'divider', display: 'flex', gap: 1 }}>
+      {uploadError && (
+        <Typography variant="caption" color="error" sx={{ px: 2 }}>
+          {uploadError}
+        </Typography>
+      )}
+
+      <Box sx={{ p: 2, borderTop: 1, borderColor: 'divider', display: 'flex', gap: 1, alignItems: 'flex-end' }}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,.pdf,.doc,.docx"
+          onChange={handleFileSelect}
+          style={{ display: 'none' }}
+        />
+        <Tooltip title={`Attach file (max ${MAX_FILE_SIZE_MB}MB)`}>
+          <IconButton
+            color="inherit"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={!isConnected || uploading}
+          >
+            <Iconify icon="solar:paperclip-bold" width={24} />
+          </IconButton>
+        </Tooltip>
         <TextField
           fullWidth
           size="small"
@@ -173,7 +291,11 @@ export function ChatWindow({ roomId, onRoomUpdated }: ChatWindowProps) {
           }}
           disabled={!isConnected}
         />
-        <IconButton color="primary" onClick={handleSend} disabled={!isConnected || !input.trim()}>
+        <IconButton
+          color="primary"
+          onClick={handleSend}
+          disabled={!isConnected || (!input.trim() && !uploading)}
+        >
           <Iconify icon="mingcute:send-fill" />
         </IconButton>
       </Box>

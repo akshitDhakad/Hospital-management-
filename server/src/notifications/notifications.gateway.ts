@@ -53,7 +53,17 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   }
 
   /** Send a real-time notification payload to a user. */
-  sendNotification(userId: string, notification: { id: string; type: string; title: string; message: string; link?: string }) {
+  sendNotification(
+    userId: string,
+    notification: {
+      id: string;
+      type: string;
+      title: string;
+      message: string;
+      link?: string;
+      metadata?: Record<string, unknown>;
+    },
+  ) {
     this.emitToUser(userId, 'notification', {
       ...notification,
       createdAt: new Date().toISOString(),

@@ -35,23 +35,47 @@ export class ChatGateway {
   @SubscribeMessage('sendMessage')
   async handleSendMessage(
     client: any,
-    payload: { chatId: string; content: string; type?: string },
+    payload: {
+      chatId: string;
+      content: string;
+      type?: string;
+      fileUrl?: string;
+      fileName?: string;
+      fileSize?: number;
+    },
   ) {
     const userId = client.handshake?.auth?.userId as string | undefined;
-    if (!userId || !payload?.chatId || !payload?.content) {
+    if (!userId || !payload?.chatId) {
       return;
     }
+    const content = String(payload?.content ?? '').trim();
     const type = (payload.type === 'file' || payload.type === 'image' ? payload.type : 'text') as 'text' | 'file' | 'image';
+    const hasFile = type !== 'text' && payload.fileUrl;
+    if (!content && !hasFile) {
+      return;
+    }
     try {
+      const file =
+        hasFile && payload.fileUrl
+          ? {
+              fileUrl: payload.fileUrl,
+              fileName: payload.fileName,
+              fileSize: payload.fileSize,
+            }
+          : undefined;
       const message = await this.chatService.addMessage(
         payload.chatId,
         userId,
-        String(payload.content).trim(),
+        content || (file?.fileName ?? 'Attachment'),
         type,
+        file,
       );
       this.server.to(ROOM_PREFIX + payload.chatId).emit('message', message);
 
-      const memberIds = await this.chatService.getMemberIds(payload.chatId);
+      const [memberIds, roomType] = await Promise.all([
+        this.chatService.getMemberIds(payload.chatId),
+        this.chatService.getRoomType(payload.chatId),
+      ]);
       const senderName = message.sender?.name ?? 'Someone';
       const preview = String(payload.content).slice(0, 80);
       const link = `/chat?room=${payload.chatId}`;
@@ -63,6 +87,7 @@ export class ChatGateway {
             title: `New message from ${senderName}`,
             message: preview,
             link,
+            metadata: { roomType },
           });
         }
       });

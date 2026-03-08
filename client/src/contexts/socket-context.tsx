@@ -10,7 +10,12 @@ type SocketInstance = ReturnType<typeof io>;
 type SocketContextType = {
   socket: SocketInstance | null;
   isConnected: boolean;
-  sendMessage: (chatId: string, content: string, type?: 'text' | 'file' | 'image') => void;
+  sendMessage: (
+    chatId: string,
+    content: string,
+    type?: 'text' | 'file' | 'image',
+    file?: { fileUrl: string; fileName?: string; fileSize?: number },
+  ) => void;
   joinChat: (chatId: string) => void;
   leaveChat: (chatId: string) => void;
   onMessage: (callback: (message: ChatMessage) => void) => void;
@@ -65,9 +70,14 @@ export function SocketProvider({ children, userId, serverUrl = 'http://localhost
     };
   }, [userId, serverUrl]);
 
-  const sendMessage = (chatId: string, content: string, type: 'text' | 'file' | 'image' = 'text') => {
+  const sendMessage = (
+    chatId: string,
+    content: string,
+    type: 'text' | 'file' | 'image' = 'text',
+    file?: { fileUrl: string; fileName?: string; fileSize?: number },
+  ) => {
     if (socket && isConnected) {
-      socket.emit('sendMessage', { chatId, content, type });
+      socket.emit('sendMessage', { chatId, content, type, ...(file && { fileUrl: file.fileUrl, fileName: file.fileName, fileSize: file.fileSize }) });
     }
   };
 

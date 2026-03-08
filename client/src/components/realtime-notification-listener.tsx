@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
-import { useNotifications } from 'src/contexts/notification-context';
 import { useSocket } from 'src/contexts/socket-context';
+import { useNotifications } from 'src/contexts/notification-context';
 
 /**
  * Subscribes to socket 'notification' events and pushes them into the notification context.
@@ -23,6 +23,7 @@ export function RealtimeNotificationListener() {
       message: string;
       link?: string;
       createdAt?: string;
+      metadata?: { roomType?: 'GROUP' | 'DIRECT' };
     }) => {
       addNotification({
         id: payload.id,
@@ -32,6 +33,7 @@ export function RealtimeNotificationListener() {
         message: payload.message,
         read: false,
         link: payload.link,
+        metadata: payload.metadata,
         createdAt: payload.createdAt ?? new Date().toISOString(),
       });
     };

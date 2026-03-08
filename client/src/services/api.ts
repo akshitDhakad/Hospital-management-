@@ -202,6 +202,27 @@ export const api = {
   },
   markChatRoomRead: (roomId: string) =>
     request(`/chat/rooms/${roomId}/read`, { method: 'POST' }).catch(() => ({})),
+  uploadChatFile: async (file: File): Promise<{ url: string; fileName: string; fileSize: number }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const url = `${API_BASE_URL.replace(/\/$/, '')}/chat/upload`;
+    const res = await fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.message || res.statusText || 'Upload failed');
+    }
+    const data = await res.json();
+    const base = API_BASE_URL.replace(/\/api\/?$/, '') || 'http://localhost:3001';
+    return {
+      url: data.url?.startsWith('http') ? data.url : `${base}${data.url}`,
+      fileName: data.fileName ?? file.name,
+      fileSize: data.fileSize ?? file.size,
+    };
+  },
 
   // IPD CRUD
   createIPDAdmission: (data: { patientId: string; [key: string]: any }) =>

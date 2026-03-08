@@ -8,6 +8,8 @@ export interface ChatMessage {
   content: string;
   type: 'text' | 'file' | 'image' | 'system';
   fileUrl?: string;
+  fileName?: string;
+  fileSize?: number;
   createdAt: string;
   readBy: string[];
 }

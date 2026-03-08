@@ -1,3 +1,4 @@
+import { join } from 'path';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -73,6 +74,10 @@ async function bootstrap() {
 
   // API prefix
   app.setGlobalPrefix('api');
+
+  // Static uploads (chat attachments) - served at /uploads
+  const express = require('express') as typeof import('express');
+  app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
 
   // Swagger documentation
   const config = new DocumentBuilder()

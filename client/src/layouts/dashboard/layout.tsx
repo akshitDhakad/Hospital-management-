@@ -8,6 +8,7 @@ import Alert from '@mui/material/Alert';
 import { useTheme } from '@mui/material/styles';
 
 import { useBranches } from 'src/hooks/use-branches';
+
 import { useAuth } from 'src/contexts/auth-context';
 
 import { NavMobile, NavDesktop } from './nav';
@@ -15,14 +16,14 @@ import { layoutClasses } from '../core/classes';
 import { _account } from '../nav-config-account';
 import { dashboardLayoutVars } from './css-vars';
 import { MainSection } from '../core/main-section';
-import { HeaderSection } from '../core/header-section';
 import { Searchbar } from '../components/searchbar';
 import { getNavData } from '../nav-config-dashboard';
 import { _workspaces } from '../nav-config-workspace';
 import { MenuButton } from '../components/menu-button';
-import { SidebarToggler } from '../components/sidebar-toggler';
+import { HeaderSection } from '../core/header-section';
 import { LayoutSection } from '../core/layout-section';
 import { AccountPopover } from '../components/account-popover';
+import { SidebarToggler } from '../components/sidebar-toggler';
 import { NotificationsPopover } from '../components/notifications-popover';
 import { DashboardHeaderStats } from './components/dashboard-header-stats';
 

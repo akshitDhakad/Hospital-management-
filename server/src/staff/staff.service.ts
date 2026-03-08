@@ -9,7 +9,7 @@ export class StaffService {
     return this.prisma.staff.findMany({
       include: {
         department: true,
-        user: {
+        users: {
           select: {
             id: true,
             email: true,
@@ -65,12 +65,12 @@ export class StaffService {
       where: {
         OR: [
           { designation: { contains: 'doctor', mode: 'insensitive' } },
-          { user: { role: { code: 'DOCTOR' } } },
+          { users: { some: { role: { code: 'DOCTOR' } } } },
         ],
       },
       include: {
         department: true,
-        user: {
+        users: {
           select: {
             id: true,
             email: true,
@@ -98,7 +98,7 @@ export class StaffService {
       where: { id },
       include: {
         department: true,
-        user: {
+        users: {
           include: {
             role: true,
           },

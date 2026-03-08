@@ -120,7 +120,7 @@ export class ChatService {
     return withUnread;
   }
 
-  /** Get messages for a room (paginated). */
+  /** Get messages for a room (paginated) with readBy for each message. */
   async getMessages(roomId: string, userId: string, limit = 50, before?: string) {
     await this.ensureMember(roomId, userId);
     const cursor = before ? { id: before } : undefined;
@@ -130,22 +130,48 @@ export class ChatService {
       where: { roomId },
       orderBy: { createdAt: 'desc' },
     });
+    const members = await this.prisma.chatMember.findMany({
+      where: { roomId },
+      select: { userId: true, lastReadAt: true },
+    });
     const users = await this.getUserMap(messages.map((m) => m.senderId));
-    return messages.reverse().map((m) => this.toMessageDto(m, users.get(m.senderId)));
+    const reversed = messages.reverse();
+    const readByMap = new Map<string, string[]>();
+    for (const msg of reversed) {
+      const readBy = members
+        .filter((m) => m.userId !== msg.senderId && m.lastReadAt && m.lastReadAt >= msg.createdAt)
+        .map((m) => m.userId);
+      readByMap.set(msg.id, readBy);
+    }
+    return reversed.map((m) => this.toMessageDto(m, users.get(m.senderId), readByMap.get(m.id) ?? []));
   }
 
   /** Persist a message and return it with sender info for broadcast. */
-  async addMessage(roomId: string, senderId: string, content: string, type = 'text') {
+  async addMessage(
+    roomId: string,
+    senderId: string,
+    content: string,
+    type = 'text',
+    file?: { fileUrl: string; fileName?: string; fileSize?: number },
+  ) {
     await this.ensureMember(roomId, senderId);
     const message = await this.prisma.chatMessage.create({
-      data: { roomId, senderId, content, type },
+      data: {
+        roomId,
+        senderId,
+        content: content || (file ? file.fileName ?? 'Attachment' : ''),
+        type,
+        fileUrl: file?.fileUrl ?? null,
+        fileName: file?.fileName ?? null,
+        fileSize: file?.fileSize ?? null,
+      },
     });
     await this.prisma.chatRoom.update({
       where: { id: roomId },
       data: { updatedAt: new Date() },
     });
     const sender = await this.getUserMap([senderId]).then((m) => m.get(senderId));
-    return this.toMessageDto(message, sender);
+    return this.toMessageDto(message, sender, []);
   }
 
   /** List users for starting a direct chat (excluding current user). */
@@ -166,6 +192,15 @@ export class ChatService {
           ? `${u.staff.firstName} ${u.staff.lastName}`
           : u.email?.split('@')[0] ?? 'User',
     }));
+  }
+
+  /** Get room type for notification badge (GROUP vs DIRECT). */
+  async getRoomType(roomId: string): Promise<'GROUP' | 'DIRECT'> {
+    const room = await this.prisma.chatRoom.findUnique({
+      where: { id: roomId },
+      select: { type: true },
+    });
+    return room?.type === 'GROUP' ? 'GROUP' : 'DIRECT';
   }
 
   /** Get member userIds for a room (for notifications). */
@@ -275,15 +310,22 @@ export class ChatService {
     };
   }
 
-  private toMessageDto(message: any, sender?: { id: string; name: string; email: string }) {
+  private toMessageDto(
+    message: any,
+    sender?: { id: string; name: string; email: string },
+    readBy: string[] = [],
+  ) {
     return {
       id: message.id,
       chatId: message.roomId,
       senderId: message.senderId,
       content: message.content,
       type: message.type,
+      fileUrl: message.fileUrl ?? undefined,
+      fileName: message.fileName ?? undefined,
+      fileSize: message.fileSize ?? undefined,
       createdAt: message.createdAt.toISOString(),
-      readBy: [] as string[],
+      readBy: readBy ?? [],
       sender: sender ? { id: sender.id, name: sender.name, email: sender.email } : undefined,
     };
   }

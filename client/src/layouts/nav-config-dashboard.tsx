@@ -35,7 +35,7 @@ export const getNavData = (isSuperAdmin: boolean = false) => {
   {
     title: 'Emergency',
     path: '/emergency',
-    icon: <Iconify icon="solar:bell-bing-bold" width={24} height={24} />,
+    icon: <Iconify icon="solar:bell-bing-bold-duotone" width={24} height={24} />,
   },
   {
     title: 'Billing',

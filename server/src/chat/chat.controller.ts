@@ -1,8 +1,17 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { BadRequestException, Controller, Get, Post, Body, Param, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { SessionAuthGuard } from '../auth/guards/session-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ChatService } from './chat.service';
+import {
+  ensureUploadDir,
+  fileFilter,
+  MAX_FILE_SIZE_BYTES,
+  CHAT_UPLOAD_DIR,
+} from './chat-upload.util';
+import { diskStorage } from 'multer';
+import { v4 as uuid } from 'uuid';
 
 @ApiTags('Chat')
 @Controller('chat')
@@ -60,5 +69,36 @@ export class ChatController {
   @ApiOperation({ summary: 'Mark room as read' })
   markRead(@CurrentUser() user: { sub: string }, @Param('roomId') roomId: string) {
     return this.chatService.markRoomRead(roomId, user.sub);
+  }
+
+  @Post('upload')
+  @ApiOperation({ summary: 'Upload file for chat (max 10MB; images, PDF, Word)' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_FILE_SIZE_BYTES },
+      fileFilter,
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          cb(null, ensureUploadDir());
+        },
+        filename: (_req, file, cb) => {
+          const ext = (file.originalname && file.originalname.split('.').pop()) || '';
+          const safe = (file.originalname || 'file').replace(/[^a-zA-Z0-9.-]/g, '_').slice(0, 80);
+          cb(null, `${uuid()}-${safe}`);
+        },
+      }),
+    }),
+  )
+  uploadFile(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('No file provided');
+    }
+    return {
+      url: `/uploads/chat/${file.filename}`,
+      fileName: file.originalname,
+      fileSize: file.size,
+    };
   }
 }

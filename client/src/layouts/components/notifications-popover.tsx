@@ -4,6 +4,7 @@ import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
 import List from '@mui/material/List';
 import Badge from '@mui/material/Badge';
 import Button from '@mui/material/Button';
@@ -36,6 +37,8 @@ type NotificationItemProps = {
   avatarUrl: string | null;
   postedAt: string | number | null;
   link?: string;
+  /** For chat_message: 'GROUP' | 'DIRECT' to show Group/Person badge */
+  roomType?: 'GROUP' | 'DIRECT';
 };
 
 export type NotificationsPopoverProps = IconButtonProps & {
@@ -56,6 +59,7 @@ export function NotificationsPopover({ data = [], sx, ...other }: NotificationsP
     avatarUrl: null,
     postedAt: n.createdAt,
     link: n.link,
+    roomType: (n.metadata as { roomType?: 'GROUP' | 'DIRECT' })?.roomType,
   }));
 
   const totalUnRead = unreadCount;
@@ -242,11 +246,28 @@ function NotificationItem({
 // ----------------------------------------------------------------------
 
 function renderContent(notification: NotificationItemProps) {
+  const chatBadge =
+    notification.type === 'chat_message' && notification.roomType ? (
+      <Chip
+        size="small"
+        label={notification.roomType === 'GROUP' ? 'Group' : 'Person'}
+        sx={{
+          ml: 0.5,
+          height: 20,
+          fontSize: '0.7rem',
+          ...(notification.roomType === 'GROUP'
+            ? { bgcolor: 'primary.lighter', color: 'primary.darker' }
+            : { bgcolor: 'grey.200', color: 'grey.700' }),
+        }}
+      />
+    ) : null;
+
   const title = (
-    <Typography variant="subtitle2">
+    <Typography variant="subtitle2" component="span" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
       {notification.title}
-      <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}>
-        &nbsp; {notification.description}
+      {chatBadge}
+      <Typography component="span" variant="body2" sx={{ color: 'text.secondary', display: 'block', width: '100%' }}>
+        {notification.description}
       </Typography>
     </Typography>
   );
@@ -281,7 +302,7 @@ function renderContent(notification: NotificationItemProps) {
       title,
     };
   }
-  if (notification.type === 'chat-message') {
+  if (notification.type === 'chat_message' || notification.type === 'chat-message') {
     return {
       avatarUrl: (
         <img alt={notification.title} src="/assets/icons/notification/ic-notification-chat.svg" />
