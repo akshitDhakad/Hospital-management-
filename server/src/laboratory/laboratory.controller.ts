@@ -16,6 +16,12 @@ export class LaboratoryController {
     return this.laboratoryService.findAllTests();
   }
 
+  @Get('requests')
+  @ApiOperation({ summary: 'Get all lab test requests' })
+  findAllRequests() {
+    return this.laboratoryService.findAllRequests();
+  }
+
   @Post('requests')
   @ApiOperation({ summary: 'Create test request' })
   createRequest(@Body() body: { patientId: string; testId: string; requestedBy: string }) {

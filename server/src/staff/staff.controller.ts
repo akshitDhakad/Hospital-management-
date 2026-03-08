@@ -16,6 +16,12 @@ export class StaffController {
     return this.staffService.findAll();
   }
 
+  @Get('doctors/list')
+  @ApiOperation({ summary: 'Get all doctors (for OPD dropdown); includes inactive. Lazy-creates Staff for Doctor users without one.' })
+  findDoctors() {
+    return this.staffService.findDoctors();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get staff by ID' })
   findOne(@Param('id') id: string) {

@@ -26,12 +26,21 @@ export class OPDService {
   async create(patientId: string, doctorId: string, data: any) {
     const tokenNumber = await this.generateTokenNumber();
 
+    const nextVisitDate =
+      data?.nextVisitDate != null && String(data.nextVisitDate).trim() !== ''
+        ? new Date(data.nextVisitDate)
+        : undefined;
+
+    const { nextVisitDate: _omit, ...rest } = data || {};
     return this.prisma.oPDRecord.create({
       data: {
         patientId,
         doctorId,
         tokenNumber,
-        ...data,
+        ...rest,
+        ...(nextVisitDate !== undefined && !Number.isNaN(nextVisitDate.getTime())
+          ? { nextVisitDate }
+          : {}),
       },
       include: {
         patient: true,

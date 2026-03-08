@@ -12,6 +12,16 @@ export class LaboratoryService {
     });
   }
 
+  async findAllRequests() {
+    return this.prisma.labTestRequest.findMany({
+      orderBy: { requestDate: 'desc' },
+      include: {
+        patient: { select: { id: true, firstName: true, lastName: true, uhid: true } },
+        test: { select: { id: true, testName: true, price: true } },
+      },
+    });
+  }
+
   async createTestRequest(patientId: string, testId: string, requestedBy: string) {
     return this.prisma.labTestRequest.create({
       data: {

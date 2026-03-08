@@ -143,6 +143,7 @@ export const api = {
   },
   getLabTests: () => request<any[]>('/laboratory/tests'),
   getStaff: () => request<any[]>('/staff'),
+  getDoctors: () => request<any[]>('/staff/doctors/list'),
   getPendingBills: () =>
     // Get OPD and IPD bills with status PENDING or PARTIAL
     // Since there's no direct endpoint, we'll need to get all bills and filter

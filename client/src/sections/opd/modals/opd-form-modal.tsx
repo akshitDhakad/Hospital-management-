@@ -88,12 +88,12 @@ export function OPDFormModal({ open, onClose, onSubmit, opdRecord, mode = 'creat
   const loadPatientsAndDoctors = async () => {
     setLoadingData(true);
     try {
-      const [patientsData, staffData] = await Promise.all([
+      const [patientsData, doctorsData] = await Promise.all([
         api.getPatients(1, 100).catch(() => ({ data: [] })),
-        api.getStaff().catch(() => []),
+        api.getDoctors().catch(() => []),
       ]);
       setPatients(patientsData.data || []);
-      setDoctors(staffData.filter((s: any) => s.designation?.toUpperCase().includes('DOCTOR')));
+      setDoctors(Array.isArray(doctorsData) ? doctorsData : []);
     } catch (err) {
       console.error('Failed to load data:', err);
     } finally {
@@ -170,7 +170,8 @@ export function OPDFormModal({ open, onClose, onSubmit, opdRecord, mode = 'creat
                 >
                   {doctors.map((doctor) => (
                     <MenuItem key={doctor.id} value={doctor.id}>
-                      {doctor.firstName} {doctor.lastName} - {doctor.department?.name}
+                      {doctor.firstName} {doctor.lastName}
+                      {doctor.department?.name ? ` - ${doctor.department.name}` : ''}
                     </MenuItem>
                   ))}
                 </Select>
