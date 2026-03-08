@@ -1,6 +1,7 @@
 import type { IconButtonProps } from '@mui/material/IconButton';
 
 import { useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import Box from '@mui/material/Box';
 import List from '@mui/material/List';
@@ -34,6 +35,7 @@ type NotificationItemProps = {
   description: string;
   avatarUrl: string | null;
   postedAt: string | number | null;
+  link?: string;
 };
 
 export type NotificationsPopoverProps = IconButtonProps & {
@@ -41,22 +43,22 @@ export type NotificationsPopoverProps = IconButtonProps & {
 };
 
 export function NotificationsPopover({ data = [], sx, ...other }: NotificationsPopoverProps) {
-  const { notifications: contextNotifications, unreadCount, markAllAsRead } = useNotifications();
+  const navigate = useNavigate();
+  const { notifications: contextNotifications, unreadCount, markAllAsRead, markAsRead } = useNotifications();
   
-  // Use context notifications if available, otherwise fall back to prop data
-  const notifications = contextNotifications.length > 0 
-    ? contextNotifications.map((n) => ({
-        id: n.id,
-        type: n.type,
-        title: n.title,
-        isUnRead: !n.read,
-        description: n.message,
-        avatarUrl: null,
-        postedAt: n.createdAt,
-      }))
-    : data;
+  // Use only real-time and stored notifications from context (no static/mock data)
+  const notifications = contextNotifications.map((n) => ({
+    id: n.id,
+    type: n.type,
+    title: n.title,
+    isUnRead: !n.read,
+    description: n.message,
+    avatarUrl: null,
+    postedAt: n.createdAt,
+    link: n.link,
+  }));
 
-  const totalUnRead = unreadCount > 0 ? unreadCount : notifications.filter((item) => item.isUnRead === true).length;
+  const totalUnRead = unreadCount;
 
   const [openPopover, setOpenPopover] = useState<HTMLButtonElement | null>(null);
 
@@ -114,7 +116,7 @@ export function NotificationsPopover({ data = [], sx, ...other }: NotificationsP
           <Box sx={{ flexGrow: 1 }}>
             <Typography variant="subtitle1">Notifications</Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              You have {totalUnRead} unread messages
+              {totalUnRead > 0 ? `${totalUnRead} unread` : 'No unread notifications'}
             </Typography>
           </Box>
 
@@ -129,7 +131,14 @@ export function NotificationsPopover({ data = [], sx, ...other }: NotificationsP
 
         <Divider sx={{ borderStyle: 'dashed' }} />
 
-        <Scrollbar fillContent sx={{ minHeight: 240, maxHeight: { xs: 360, sm: 'none' } }}>
+        <Scrollbar fillContent sx={{ minHeight: 240, maxHeight: 400 }}>
+          {notifications.length === 0 ? (
+            <Box sx={{ py: 4, px: 2.5, textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary">
+                No notifications yet. New chat messages and alerts will appear here.
+              </Typography>
+            </Box>
+          ) : (
           <List
             disablePadding
             subheader={
@@ -138,29 +147,33 @@ export function NotificationsPopover({ data = [], sx, ...other }: NotificationsP
               </ListSubheader>
             }
           >
-            {notifications.slice(0, 2).map((notification) => (
-              <NotificationItem key={notification.id} notification={notification} />
+            {notifications.slice(0, 8).map((notification) => (
+              <NotificationItem
+                key={notification.id}
+                notification={notification}
+                onNavigate={(link) => {
+                  handleClosePopover();
+                  if (link) navigate(link);
+                }}
+                onMarkAsRead={markAsRead}
+              />
             ))}
           </List>
-
-          <List
-            disablePadding
-            subheader={
-              <ListSubheader disableSticky sx={{ py: 1, px: 2.5, typography: 'overline' }}>
-                Before that
-              </ListSubheader>
-            }
-          >
-            {notifications.slice(2, 5).map((notification) => (
-              <NotificationItem key={notification.id} notification={notification} />
-            ))}
-          </List>
+          )}
         </Scrollbar>
 
         <Divider sx={{ borderStyle: 'dashed' }} />
 
         <Box sx={{ p: 1 }}>
-          <Button fullWidth disableRipple color="inherit">
+          <Button
+            fullWidth
+            disableRipple
+            color="inherit"
+            onClick={() => {
+              handleClosePopover();
+              navigate('/chat');
+            }}
+          >
             View all
           </Button>
         </Box>
@@ -171,14 +184,22 @@ export function NotificationsPopover({ data = [], sx, ...other }: NotificationsP
 
 // ----------------------------------------------------------------------
 
-function NotificationItem({ notification }: { notification: NotificationItemProps }) {
-  const { markAsRead } = useNotifications();
+function NotificationItem({
+  notification,
+  onNavigate,
+  onMarkAsRead,
+}: {
+  notification: NotificationItemProps;
+  onNavigate: (link?: string) => void;
+  onMarkAsRead: (id: string) => void;
+}) {
   const { avatarUrl, title } = renderContent(notification);
 
   const handleClick = () => {
     if (notification.isUnRead) {
-      markAsRead(notification.id);
+      onMarkAsRead(notification.id);
     }
+    onNavigate(notification.link);
   };
 
   return (

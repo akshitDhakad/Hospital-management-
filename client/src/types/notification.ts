@@ -1,7 +1,7 @@
 export interface Notification {
   id: string;
   userId: string;
-  type: 'team_invite' | 'project_assigned' | 'task_assigned' | 'message' | 'mention' | 'system';
+  type: 'team_invite' | 'project_assigned' | 'task_assigned' | 'message' | 'mention' | 'system' | 'chat_message';
   title: string;
   message: string;
   read: boolean;

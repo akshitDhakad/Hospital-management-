@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { useSocket } from 'src/contexts/socket-context';
+
 import { useNotifications } from 'src/contexts/notification-context';
+import { useSocket } from 'src/contexts/socket-context';
 
 /**
  * Subscribes to socket 'notification' events and pushes them into the notification context.
@@ -11,7 +12,9 @@ export function RealtimeNotificationListener() {
   const { addNotification } = useNotifications();
 
   useEffect(() => {
-    if (!socket || !isConnected) return;
+    if (!socket || !isConnected) {
+      return undefined;
+    }
 
     const handler = (payload: {
       id: string;

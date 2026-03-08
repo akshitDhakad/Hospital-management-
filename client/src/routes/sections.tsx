@@ -29,6 +29,7 @@ export const ChatPage = lazy(() => import('src/pages/chat'));
 export const Page404 = lazy(() => import('src/pages/page-not-found'));
 export const PatientsPage = lazy(() => import('src/pages/patients'));
 export const OPDPage = lazy(() => import('src/pages/opd'));
+export const EmergencyPage = lazy(() => import('src/pages/emergency'));
 export const IPDPage = lazy(() => import('src/pages/ipd'));
 export const BillingPage = lazy(() => import('src/pages/billing'));
 export const LaboratoryPage = lazy(() => import('src/pages/laboratory'));
@@ -71,6 +72,7 @@ export const routesSection: RouteObject[] = [
       { index: true, element: <DashboardPage /> },
       { path: 'patients', element: <PatientsPage /> },
       { path: 'opd', element: <OPDPage /> },
+      { path: 'emergency', element: <EmergencyPage /> },
       { path: 'ipd', element: <IPDPage /> },
       { path: 'billing', element: <BillingPage /> },
       { path: 'laboratory', element: <LaboratoryPage /> },

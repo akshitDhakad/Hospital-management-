@@ -33,6 +33,11 @@ export const getNavData = (isSuperAdmin: boolean = false) => {
     icon: <Iconify icon="solar:hospital-bold" width={24} height={24} />,
   },
   {
+    title: 'Emergency',
+    path: '/emergency',
+    icon: <Iconify icon="solar:bell-bing-bold" width={24} height={24} />,
+  },
+  {
     title: 'Billing',
     path: '/billing',
     icon: <Iconify icon="solar:cart-3-bold" width={24} height={24} />,

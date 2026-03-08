@@ -9,6 +9,7 @@ import { RolesModule } from './roles/roles.module';
 import { StaffModule } from './staff/staff.module';
 import { PatientsModule } from './patients/patients.module';
 import { OPDModule } from './opd/opd.module';
+import { EmergencyModule } from './emergency/emergency.module';
 import { IPDModule } from './ipd/ipd.module';
 import { BillingModule } from './billing/billing.module';
 import { LaboratoryModule } from './laboratory/laboratory.module';
@@ -16,6 +17,7 @@ import { DischargeModule } from './discharge/discharge.module';
 import { ReportsModule } from './reports/reports.module';
 import { AdminModule } from './admin/admin.module';
 import { SearchModule } from './search/search.module';
+import { ChatModule } from './chat/chat.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { SettingsModule } from './settings/settings.module';
 
@@ -32,6 +34,7 @@ import { SettingsModule } from './settings/settings.module';
     StaffModule,
     PatientsModule,
     OPDModule,
+    EmergencyModule,
     IPDModule,
     BillingModule,
     LaboratoryModule,
@@ -39,6 +42,7 @@ import { SettingsModule } from './settings/settings.module';
     ReportsModule,
     AdminModule,
     SearchModule,
+    ChatModule,
     NotificationsModule,
     SettingsModule,
   ],

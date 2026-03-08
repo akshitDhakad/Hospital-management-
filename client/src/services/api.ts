@@ -60,10 +60,9 @@ export const api = {
   deleteTask: (projectId: string, taskId: string) =>
     request(`/projects/${projectId}/tasks/${taskId}`, { method: 'DELETE' }),
 
-  // Chats
+  // Chats (legacy – use Chat rooms below for real-time)
   getChats: () => request<{ chats: any[] }>('/chats'),
   getChat: (id: string) => request<{ chat: any }>(`/chats/${id}`),
-  getChatMessages: (chatId: string) => request<{ messages: any[] }>(`/chats/${chatId}/messages`),
   createPrivateChat: (userId: string) => request<{ chat: any }>('/chats/private', { method: 'POST', body: JSON.stringify({ userId }) }),
   createProjectChat: (projectId: string) =>
     request<{ chat: any }>('/chats/project', { method: 'POST', body: JSON.stringify({ projectId }) }),
@@ -167,6 +166,42 @@ export const api = {
   deleteOPDRecord: (id: string) => request(`/opd/${id}`, { method: 'DELETE' }).catch(() => ({})), // May not exist
   addPrescription: (opdRecordId: string, prescriptionData: any) =>
     request<any>(`/opd/${opdRecordId}/prescription`, { method: 'POST', body: JSON.stringify(prescriptionData) }),
+
+  // Emergency CRUD
+  getEmergencyRequests: (page = 1, limit = 10, filters?: { status?: string; priority?: string; patientId?: string }) => {
+    const params = new URLSearchParams();
+    params.set('page', String(page));
+    params.set('limit', String(limit));
+    if (filters?.status) params.set('status', filters.status);
+    if (filters?.priority) params.set('priority', filters.priority);
+    if (filters?.patientId) params.set('patientId', filters.patientId);
+    return request<{ data: any[]; meta: { total: number; page: number; limit: number; totalPages: number } }>(
+      `/emergency?${params.toString()}`
+    );
+  },
+  createEmergencyRequest: (data: { patientId: string; doctorId?: string; chiefComplaint?: string; priority?: string; status?: string; notes?: string }) =>
+    request<any>('/emergency', { method: 'POST', body: JSON.stringify(data) }),
+  getEmergencyRequest: (id: string) => request<any>(`/emergency/${id}`),
+  updateEmergencyRequest: (id: string, data: Record<string, unknown>) =>
+    request<any>(`/emergency/${id}`, { method: 'PUT', body: JSON.stringify(data) }).catch(() => ({})),
+  deleteEmergencyRequest: (id: string) => request(`/emergency/${id}`, { method: 'DELETE' }).catch(() => ({})),
+
+  // Chat (real-time messaging)
+  getChatUsers: () => request<{ id: string; email: string; name: string }[]>('/chat/users').catch(() => []),
+  getChatRooms: () => request<any[]>('/chat/rooms').catch(() => []),
+  getOrCreateDirectRoom: (otherUserId: string) =>
+    request<any>(`/chat/rooms/direct/${otherUserId}`),
+  createGroupRoom: (name: string, memberIds: string[]) =>
+    request<any>('/chat/rooms/group', { method: 'POST', body: JSON.stringify({ name, memberIds }) }),
+  getChatRoom: (roomId: string) => request<any>(`/chat/rooms/${roomId}`),
+  getChatMessages: (roomId: string, limit?: number, before?: string) => {
+    const params = new URLSearchParams();
+    if (limit) params.set('limit', String(limit));
+    if (before) params.set('before', before);
+    return request<any[]>(`/chat/rooms/${roomId}/messages?${params.toString()}`);
+  },
+  markChatRoomRead: (roomId: string) =>
+    request(`/chat/rooms/${roomId}/read`, { method: 'POST' }).catch(() => ({})),
 
   // IPD CRUD
   createIPDAdmission: (data: { patientId: string; [key: string]: any }) =>

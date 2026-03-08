@@ -4,6 +4,7 @@ import { SocketProvider } from 'src/contexts/socket-context';
 import { SettingsProvider } from 'src/contexts/settings-context';
 import { useAuth, AuthProvider } from 'src/contexts/auth-context';
 import { NotificationProvider } from 'src/contexts/notification-context';
+
 import { RealtimeNotificationListener } from 'src/components/realtime-notification-listener';
 
 // ----------------------------------------------------------------------

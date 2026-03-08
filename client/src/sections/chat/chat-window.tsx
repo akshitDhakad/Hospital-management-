@@ -1,6 +1,6 @@
-import type { Chat, ChatMessage } from 'src/types';
+import type { ChatMessage } from 'src/types';
 
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 
 import Box from '@mui/material/Box';
 import Avatar from '@mui/material/Avatar';
@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography';
 
 import { fTime } from 'src/utils/format-time';
 
+import { api } from 'src/services/api';
 import { useAuth } from 'src/contexts/auth-context';
 import { useSocket } from 'src/contexts/socket-context';
 
@@ -19,94 +20,90 @@ import { Scrollbar } from 'src/components/scrollbar';
 // ----------------------------------------------------------------------
 
 type ChatWindowProps = {
-  chatId: string;
+  roomId: string;
+  onRoomUpdated?: () => void;
 };
 
-export function ChatWindow({ chatId }: ChatWindowProps) {
+export function ChatWindow({ roomId, onRoomUpdated }: ChatWindowProps) {
   const { user } = useAuth();
   const { sendMessage, joinChat, leaveChat, onMessage, offMessage, isConnected } = useSocket();
-  const [chat, setChat] = useState<Chat | null>(null);
+  const [room, setRoom] = useState<{ id: string; name: string | null; type: string } | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (isConnected && chatId) {
-      joinChat(chatId);
-      loadChat();
-      loadMessages();
+  const loadRoom = useCallback(async () => {
+    if (!roomId) return;
+    try {
+      const data = await api.getChatRoom(roomId);
+      setRoom({ id: data.id, name: data.name ?? null, type: data.type });
+    } catch {
+      setRoom(null);
     }
+  }, [roomId]);
 
+  const loadMessages = useCallback(async () => {
+    if (!roomId) return;
+    try {
+      const list = await api.getChatMessages(roomId);
+      setMessages(Array.isArray(list) ? list : []);
+    } catch {
+      setMessages([]);
+    }
+  }, [roomId]);
+
+  useEffect(() => {
+    if (!roomId) return;
+    setLoading(true);
+    Promise.all([loadRoom(), loadMessages()]).finally(() => setLoading(false));
+    api.markChatRoomRead(roomId).catch(() => {});
+  }, [roomId, loadRoom, loadMessages]);
+
+  useEffect(() => {
+    if (isConnected && roomId) {
+      joinChat(roomId);
+    }
     const handleMessage = (message: ChatMessage) => {
-      if (message.chatId === chatId) {
+      if (message.chatId === roomId) {
         setMessages((prev) => [...prev, message]);
+        onRoomUpdated?.();
       }
     };
-
     onMessage(handleMessage);
-
     return () => {
       offMessage(handleMessage);
-      if (isConnected) {
-        leaveChat(chatId);
-      }
+      if (isConnected && roomId) leaveChat(roomId);
     };
-  }, [chatId, isConnected, joinChat, leaveChat, onMessage, offMessage]);
+  }, [roomId, isConnected, joinChat, leaveChat, onMessage, offMessage, onRoomUpdated]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const loadChat = async () => {
-    // TODO: Replace with actual API call
-    // const response = await api.getChat(chatId);
-    // setChat(response.chat);
-    
-    // Demo data
-    setChat({
-      id: chatId,
-      type: 'private',
-      participants: [],
-      unreadCount: 0,
-      updatedAt: new Date().toISOString(),
-    });
-  };
-
-  const loadMessages = async () => {
-    // TODO: Replace with actual API call
-    // const response = await api.getChatMessages(chatId);
-    // setMessages(response.messages);
-    
-    // Demo data
-    setMessages([
-      {
-        id: '1',
-        chatId,
-        senderId: '2',
-        content: 'Hello!',
-        type: 'text',
-        createdAt: new Date(Date.now() - 3600000).toISOString(),
-        readBy: [],
-        sender: {
-          id: '2',
-          name: 'Jane Doe',
-          email: 'jane@example.com',
-        },
-      },
-    ]);
-  };
-
   const handleSend = () => {
-    if (input.trim() && isConnected) {
-      sendMessage(chatId, input.trim());
+    if (input.trim() && isConnected && roomId) {
+      sendMessage(roomId, input.trim());
       setInput('');
     }
   };
 
+  if (loading || !room) {
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', p: 3 }}>
+        <Typography variant="body2" color="text.secondary">
+          Loading...
+        </Typography>
+      </Box>
+    );
+  }
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
-        <Typography variant="h6">{chat?.name || 'Private Chat'}</Typography>
+      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider', display: 'flex', alignItems: 'center' }}>
+        <Typography variant="h6" sx={{ flex: 1 }}>
+          {room.name ?? 'Chat'}
+        </Typography>
         {!isConnected && (
           <Typography variant="caption" color="error">
             Connecting...
@@ -128,8 +125,8 @@ export function ChatWindow({ chatId }: ChatWindowProps) {
                 }}
               >
                 {!isOwn && (
-                  <Avatar sx={{ width: 32, height: 32 }} src={message.sender?.avatar}>
-                    {message.sender?.name.charAt(0)}
+                  <Avatar sx={{ width: 32, height: 32 }} src={(message as any).sender?.avatar}>
+                    {(message as any).sender?.name?.charAt(0) ?? '?'}
                   </Avatar>
                 )}
                 <Box
@@ -141,9 +138,12 @@ export function ChatWindow({ chatId }: ChatWindowProps) {
                     color: isOwn ? 'primary.contrastText' : 'text.primary',
                   }}
                 >
-                  {!isOwn && (
-                    <Typography variant="caption" sx={{ display: 'block', mb: 0.5, fontWeight: 'fontWeightSemiBold' }}>
-                      {message.sender?.name}
+                  {!isOwn && (message as any).sender?.name && (
+                    <Typography
+                      variant="caption"
+                      sx={{ display: 'block', mb: 0.5, fontWeight: 'fontWeightSemiBold' }}
+                    >
+                      {(message as any).sender.name}
                     </Typography>
                   )}
                   <Typography variant="body2">{message.content}</Typography>
@@ -165,7 +165,7 @@ export function ChatWindow({ chatId }: ChatWindowProps) {
           placeholder="Type a message..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyPress={(e) => {
+          onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
               handleSend();
@@ -180,4 +180,3 @@ export function ChatWindow({ chatId }: ChatWindowProps) {
     </Box>
   );
 }
-

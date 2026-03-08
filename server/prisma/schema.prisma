@@ -29,6 +29,7 @@ model User {
   staff        Staff?   @relation(fields: [staffId], references: [id])
 
   refreshTokens RefreshToken[]
+  chatMembers   ChatMember[]
 
   @@index([roleId])
   @@map("users")
@@ -90,6 +91,55 @@ model RefreshToken {
 }
 
 // ============================================
+// CHAT (Real-time messaging + notifications)
+// ============================================
+
+model ChatRoom {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  type      String   // DIRECT | GROUP
+  name      String?  // For GROUP only
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members   ChatMember[]
+  messages  ChatMessage[]
+
+  @@index([type])
+  @@map("chat_rooms")
+}
+
+model ChatMember {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  roomId     String    @db.ObjectId
+  userId     String    @db.ObjectId
+  lastReadAt DateTime?
+  joinedAt   DateTime  @default(now())
+
+  room ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([userId])
+  @@index([roomId])
+  @@map("chat_members")
+}
+
+model ChatMessage {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  roomId    String   @db.ObjectId
+  senderId  String   @db.ObjectId
+  content   String
+  type      String   @default("text") // text | file | image
+  createdAt DateTime @default(now())
+
+  room ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@index([createdAt])
+  @@map("chat_messages")
+}
+
+// ============================================
 // STAFF MANAGEMENT
 // ============================================
 
@@ -114,9 +164,10 @@ model Staff {
 
   department    Department @relation(fields: [departmentId], references: [id])
   user          User?
-  opdRecords    OPDRecord[]
-  dailyProgress DailyProgress[] @relation("DoctorProgress")
-  nursingLogs   NursingLog[]    @relation("NurseLogs")
+  opdRecords       OPDRecord[]
+  emergencyRequests EmergencyRequest[]
+  dailyProgress   DailyProgress[] @relation("DoctorProgress")
+  nursingLogs     NursingLog[]    @relation("NurseLogs")
 
   @@index([departmentId])
   @@map("staff")
@@ -162,11 +213,12 @@ model Patient {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  documents       PatientDocument[]
-  insurance       PatientInsurance?
-  opdRecords      OPDRecord[]
-  ipdAdmissions   IPDAdmission[]
-  labTestRequests LabTestRequest[]
+  documents         PatientDocument[]
+  insurance         PatientInsurance?
+  opdRecords        OPDRecord[]
+  ipdAdmissions     IPDAdmission[]
+  labTestRequests   LabTestRequest[]
+  emergencyRequests EmergencyRequest[]
 
   @@index([mobile])
   @@index([firstName, lastName])
@@ -251,6 +303,32 @@ model Prescription {
 
   @@index([opdRecordId])
   @@map("prescriptions")
+}
+
+// ============================================
+// EMERGENCY MODULE
+// ============================================
+
+model EmergencyRequest {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  patientId      String   @db.ObjectId
+  doctorId       String?  @db.ObjectId
+  chiefComplaint String?
+  priority       String   @default("MEDIUM") // CRITICAL, HIGH, MEDIUM, LOW
+  status         String   @default("PENDING") // PENDING, IN_PROGRESS, RESOLVED, CANCELLED
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  patient Patient @relation(fields: [patientId], references: [id])
+  doctor  Staff?  @relation(fields: [doctorId], references: [id])
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
+  @@map("emergency_requests")
 }
 
 // ============================================
